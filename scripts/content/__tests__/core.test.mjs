@@ -47,20 +47,30 @@ test('saveAsset checks the name and refreshes the asset map', () => {
 // protects=the page flags what the app would drop or clamp; fails_when=a bad cadence, force or date window passes; no_claim=mirrors validate.ts, which jest checks for real
 test('checkConfig catches what the app would drop or clamp', () => {
   assert.deepEqual(checkConfig(CONFIG), []);
-  const bad = { ...CONFIG, themes: { force: 'xmas', dates: { ramadan: [{ start: '2027-03-01', end: '2027-02-01' }] } }, moments: { ...CONFIG.moments, every: 1, maxPerJourney: 9 } };
+  const bad = { ...CONFIG, themes: { force: 'xmas', dates: { ramadan: [{ start: '2027-03-01', end: '2027-02-01' }] } }, moments: { ...CONFIG.moments, every: 1, maxPerJourney: 21 } };
   assert.equal(checkConfig(bad).length, 4);
+  assert.deepEqual(checkConfig({ ...CONFIG, moments: { ...CONFIG.moments, maxPerJourney: null } }), []);
 });
 
 // protects=a draft lists what it still needs, a ready moment that is incomplete shows as broken, and bad ids block a save; fails_when=any of those is missed; no_claim=mirrors fromJson/validate, which jest checks for real
 test('checkMoments: to-do list for drafts, broken for ready, errors for ids', () => {
   const opts = { assets: [], emoji: ['🍎'] };
   const draft = checkMoments({ schemaVersion: 1, moments: [dua()] }, opts);
-  assert.deepEqual(draft.byId['dua-eating'], ['not reviewed yet']);
+  assert.deepEqual(draft.byId['dua-eating'], [
+    'no recording for English meaning', 'no recording for Arabic meaning', 'no recording for The dua', 'not reviewed yet',
+  ]);
   const ready = dua({ draft: false, image: 'missing.png' });
   const r = checkMoments({ schemaVersion: 1, moments: [ready] }, opts);
   assert.equal(momentStatus(ready, r.byId['dua-eating']), 'broken');
-  const signed = dua({ draft: false, reviewedBy: 'A Reviewer', reviewedOn: '2027-01-10' });
-  assert.equal(momentStatus(signed, checkMoments({ schemaVersion: 1, moments: [signed] }, opts).byId['dua-eating']), 'ready');
+  const recorded = { voice: { en: 'eat-en.m4a', ar: 'eat-ar.m4a' }, voiceAr: 'bismillah.m4a' };
+  const withFiles = { ...opts, assets: ['eat-en.m4a', 'eat-ar.m4a', 'bismillah.m4a'] };
+  const signed = dua({ ...recorded, draft: false, reviewedBy: 'A Reviewer', reviewedOn: '2027-01-10' });
+  assert.equal(momentStatus(signed, checkMoments({ schemaVersion: 1, moments: [signed] }, withFiles).byId['dua-eating']), 'ready');
+  // A recording named but not uploaded is still missing.
+  assert.deepEqual(checkMoments({ schemaVersion: 1, moments: [signed] }, opts).byId['dua-eating'], [
+    'recording "eat-en.m4a" for English meaning not found', 'recording "eat-ar.m4a" for Arabic meaning not found',
+    'recording "bismillah.m4a" for The dua not found',
+  ]);
   assert.equal(checkMoments({ schemaVersion: 1, moments: [dua(), dua(), dua({ id: 'Bad Id' })] }, opts).errors.length, 2);
   for (const type of ['ayah', 'hadith', 'dua', 'howto']) {
     assert.equal(checkMoments({ schemaVersion: 1, moments: [blankMoment(type, `${type}-1`)] }, opts).errors.length, 0);

@@ -9,7 +9,6 @@ import { createReadStream, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clipKey, slug } from '../voice/core.mjs';
 import {
   ASSET_RE, assetFiles, checkConfig, checkMoments, nextRevision, paths, readDoc, readEmoji, readGames,
   readOccasionTable, saveAsset, saveDoc, writeAssetMap,
@@ -81,26 +80,6 @@ function readBody(req, limit) {
 const localToday = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-/** Which spoken lines already have a bundled clip: { "<lang>:<text>": true }. */
-function voiceStatus(root, doc) {
-  const out = {};
-  const add = (lang, text) => {
-    if (typeof text !== 'string' || !text.trim()) return;
-    const key = clipKey(lang, text);
-    out[key] = existsSync(join(paths(root).speech, `${slug(key)}.m4a`));
-  };
-  for (const m of doc.moments ?? []) {
-    add('en', m.text?.en);
-    add('ar', m.text?.ar);
-    if (m.type === 'dua') add('ar', m.textAr);
-    for (const s of m.steps ?? []) {
-      add('en', s.text?.en);
-      add('ar', s.text?.ar);
-    }
-  }
-  return out;
-}
-
 /** Runs the content tests with jest; resolves to { ok, output }. */
 export function runChecks(root, run = spawn) {
   return new Promise((resolve) => {
@@ -143,7 +122,6 @@ export function createStudioServer({ root, today = localToday, checks = runCheck
       occasionTable: readOccasionTable(ctx),
       emoji: Object.keys(emoji),
       assets,
-      voice: voiceStatus(root, moments.doc),
       check,
     };
   };
@@ -170,12 +148,6 @@ export function createStudioServer({ root, today = localToday, checks = runCheck
       if (req.method === 'GET' && emoji) {
         const file = readEmoji(ctx)[decodeURIComponent(emoji[1]).replace(/️/g, '')];
         return file ? sendFile(res, join(p.emojiPng, file), 'image/png') : send(res, 404, { error: 'not found' });
-      }
-      if (req.method === 'GET' && route === '/clip') {
-        const lang = url.searchParams.get('lang');
-        const text = url.searchParams.get('text') ?? '';
-        if (lang !== 'en' && lang !== 'ar') return send(res, 404, { error: 'not found' });
-        return sendFile(res, join(p.speech, `${slug(clipKey(lang, text))}.m4a`), 'audio/mp4');
       }
 
       if (req.method === 'POST' && route === '/api/config') {

@@ -148,7 +148,7 @@ tr.over td { background: var(--grape-t); }
 <script type="module">
 import {
   OCCASION_IDS, OCCASION_NAMES, MOMENT_TYPES, TYPE_NAMES, activeOccasion, windowsFor, orderedGames, isShown,
-  checkConfig, checkMoments, momentStatus, blankMoment, freeId, spokenLines,
+  checkConfig, checkMoments, momentStatus, blankMoment, blankStep, freeId, spokenLines, MAX_PER_JOURNEY,
 } from './model.mjs';
 
 const OCC_EMOJI = { ramadan: '🌙', 'eid-al-fitr': '🎉', 'eid-al-adha': '🐑' };
@@ -307,10 +307,13 @@ function momentsHtml() {
   return `${problemsBox(checkConfig(cfg), 'Fix before saving')}
   <div class="card"><div class="row"><h2 class="display">In the journey</h2><div class="spacer"></div>
     <label class="switch"><input type="checkbox" id="m-enabled" ${m.enabled ? 'checked' : ''}> moments on</label></div>
+    <p class="sub">Moments sit between games at fixed points in the journey, not on a timer. A journey never repeats a moment, so it can't show more moments than are ready.</p>
     <p class="sub">${shipping} ready moment(s) ship. Drafts show only in a dev build started with <code>EXPO_PUBLIC_MOMENTS_DRAFTS=1</code>. Parents can still turn moments off in Settings.</p>
     <div class="row">
-      <label class="f"><span>A moment after every … games (min 2)</span><input type="number" min="2" max="20" id="m-every" value="${m.every}"></label>
-      <label class="f"><span>At most per journey (0–5)</span><input type="number" min="0" max="5" id="m-max" value="${m.maxPerJourney}"></label>
+      <label class="f"><span>Games between moments (at least 2)</span><input type="number" min="2" max="20" id="m-every" value="${m.every}"></label>
+      <div class="f"><span class="muted">Most moments in one journey</span><div class="row">
+        <input type="number" min="0" max="${MAX_PER_JOURNEY}" id="m-max" value="${m.maxPerJourney ?? ''}" ${m.maxPerJourney === null ? 'disabled' : ''}>
+        <label class="switch"><input type="checkbox" id="m-nolimit" ${m.maxPerJourney === null ? 'checked' : ''}> no limit</label></div></div>
       <div class="f"><span class="muted">Kinds</span><div class="row">${MOMENT_TYPES.map((t) => `<label class="switch"><input type="checkbox" data-mtype="${t}" ${m.types.includes(t) ? 'checked' : ''}> ${TYPE_NAMES[t]}</label>`).join('')}</div></div>
     </div></div>
   <div class="mlayout">
@@ -335,6 +338,11 @@ const picField = (label, path, value) => `<label class="f" style="grid-column:1/
   <input type="text" data-bind="${path}" value="${esc(value)}" list="pics" placeholder="a file in assets/, or emoji:🌙">
   <button class="btn small" data-upload="${path}" data-accept="image/png,image/jpeg,image/webp">Upload…</button></div></label>`;
 
+const AUDIO_ACCEPT = 'audio/mp4,audio/x-m4a,audio/mpeg,.m4a,.mp3';
+const voiceField = (label, path, value) => `<label class="f" style="grid-column:1/-1"><span>${esc(label)}</span><div class="pic">
+  <input type="text" data-bind="${path}" value="${esc(value ?? '')}" list="audios" placeholder="a recording in assets/, e.g. ${esc(path.replace(/\./g, '-'))}.m4a">
+  <button class="btn small" data-upload="${path}" data-accept="${AUDIO_ACCEPT}">Upload…</button></div></label>`;
+
 function editorHtml() {
   const m = current();
   if (!m) return '<div class="card"><p class="muted">Pick a moment, or make a new one.</p></div>';
@@ -344,7 +352,7 @@ function editorHtml() {
       <div class="fields">${field('The ayahs (Uthmani text, verified)', 'textAr', m.textAr, { area: true, ar: true, wide: true })}
       ${field('Meaning, English', 'meaning.en', m.meaning.en, { area: true })}${field('Meaning, Arabic', 'meaning.ar', m.meaning.ar, { area: true, ar: true })}</div>
       <div class="fields"><label class="f" style="grid-column:1/-1"><span>Recitation file</span><div class="pic"><input type="text" data-bind="audio" value="${esc(m.audio)}" list="audios" placeholder="e.g. 112.m4a">
-        <button class="btn small" data-upload="audio" data-accept="audio/mp4,audio/x-m4a,audio/mpeg,.m4a,.mp3">Upload…</button></div></label>
+        <button class="btn small" data-upload="audio" data-accept="${AUDIO_ACCEPT}">Upload…</button></div></label>
       ${field('Reciter', 'recitation.reciter', m.recitation.reciter)}${field('Where the file is from', 'recitation.origin', m.recitation.origin)}
       ${field('Permission to bundle it (required)', 'recitation.permission', m.recitation.permission, { area: true, wide: true })}</div>`;
   } else {
@@ -354,13 +362,17 @@ function editorHtml() {
       const steps = m.steps.map((s, i) => `<div class="step"><div class="row"><b>Step ${i + 1}</b><div class="spacer"></div>
           <button class="btn small" data-stepmove="${i}:-1" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-stepmove="${i}:1" ${i === m.steps.length - 1 ? 'disabled' : ''}>▼</button>
           <button class="btn small" data-stepdel="${i}">Remove</button></div>
-        <div class="fields">${picField('Picture', `steps.${i}.image`, s.image)}${field('Prompt, English', `steps.${i}.text.en`, s.text.en)}${field('Prompt, Arabic', `steps.${i}.text.ar`, s.text.ar, { ar: true })}</div></div>`).join('');
+        <div class="fields">${picField('Picture', `steps.${i}.image`, s.image)}${field('Prompt, English', `steps.${i}.text.en`, s.text.en)}${field('Prompt, Arabic', `steps.${i}.text.ar`, s.text.ar, { ar: true })}
+        ${voiceField('Recording, English', `steps.${i}.voice.en`, s.voice?.en)}${voiceField('Recording, Arabic', `steps.${i}.voice.ar`, s.voice?.ar)}</div></div>`).join('');
       body = `<div class="fields"><label class="f"><span>Topic</span><select data-bind="topic">${['wudu', 'salah'].map((t) => `<option ${m.topic === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${src}</div>
         <p class="muted">The child taps the next step out of three; 3–4 steps per journey unit (8 steps → 2 units).</p>${steps}<button class="btn small" data-stepadd>+ Step</button>`;
     } else {
       body = `<div class="fields">${field(m.type === 'dua' ? 'Meaning, English (said first)' : 'Text, English', 'text.en', m.text.en, { area: true })}
         ${field(m.type === 'dua' ? 'Meaning, Arabic (said first)' : 'Text, Arabic', 'text.ar', m.text.ar, { area: true, ar: true })}
         ${m.type === 'dua' ? field('The dua in Arabic (said after the meaning)', 'textAr', m.textAr, { area: true, ar: true, wide: true }) : ''}</div>
+        <div class="fields">${voiceField(m.type === 'dua' ? 'Recording of the meaning, English' : 'Recording, English', 'voice.en', m.voice?.en)}
+        ${voiceField(m.type === 'dua' ? 'Recording of the meaning, Arabic' : 'Recording, Arabic', 'voice.ar', m.voice?.ar)}
+        ${m.type === 'dua' ? voiceField('Recording of the dua', 'voiceAr', m.voiceAr) : ''}</div>
         <div class="fields">${src}${grade}</div>`;
     }
   }
@@ -371,7 +383,7 @@ function editorHtml() {
     <div id="ed-problems"></div>
     <div class="fields">${picField('Picture', 'image', m.image)}</div>${body}
     <div class="fields">${field('Notes for the reviewer (not shown in the app)', 'notes', m.notes ?? '', { area: true, wide: true })}</div></div>
-  <div class="card"><h2 class="display">Preview</h2><p class="sub">Roughly how the moment looks in the journey. Voice: the bundled clip when one is recorded, else this computer's voice (the app falls back to the device voice the same way).</p>
+  <div class="card"><h2 class="display">Preview</h2><p class="sub">Roughly how the moment looks in the journey. Voice: the uploaded recording. A line without one plays this computer's voice here, and a draft in a dev build uses the device voice; neither ever ships, since sign-off needs a recording for every line.</p>
     <div id="preview" class="preview"></div><div class="lines" id="lines"></div></div>
   <div class="card signoff"><h2 class="display">Review</h2>
     ${m.draft ? `<p class="sub">A named person checks the text, the source and the picture, then signs off here. Signing off marks it ready to ship.</p>
@@ -421,9 +433,9 @@ function renderMomentLive() {
   const lines = spokenLines(m).filter((l) => l.text?.trim());
   const rec = m.type === 'ayah' && m.audio ? `<div class="line"><button class="play" data-audio="${esc(m.audio)}">▶</button><div class="tx">Recitation · ${esc(m.audio)}</div></div>` : '';
   $('#lines').innerHTML = rec + lines.map((l, i) => {
-    const has = S.voice[`${l.lang}:${l.text.normalize('NFC').trim()}`];
+    const has = S.assets.includes(l.file);
     return `<div class="line"><button class="play" data-say="${i}">▶</button><div class="tx ${l.lang === 'ar' ? 'ar' : ''}">${esc(l.text)}</div>
-      <small class="muted">${esc(l.label)}</small><span class="tag ${has ? 'clip' : 'tts'}">${has ? 'clip' : 'computer voice'}</span></div>`;
+      <small class="muted">${esc(l.label)}</small><span class="tag ${has ? 'clip' : 'tts'}">${has ? 'recorded' : 'test voice'}</span></div>`;
   }).join('') + (lines.length ? '<button class="btn small" data-sayall style="align-self:flex-start">▶ Play in order</button>' : '');
 }
 
@@ -436,9 +448,8 @@ function stopVoice() {
 function sayLine(l) {
   return new Promise((resolve) => {
     stopVoice();
-    const key = `${l.lang}:${l.text.normalize('NFC').trim()}`;
-    if (S.voice[key]) {
-      audio = new Audio(`/clip?lang=${l.lang}&text=${encodeURIComponent(l.text)}`);
+    if (S.assets.includes(l.file)) {
+      audio = new Audio(`/asset/${encodeURIComponent(l.file)}`);
       audio.onended = resolve;
       audio.onerror = resolve;
       audio.play().catch(resolve);
@@ -456,7 +467,7 @@ function sayLine(l) {
 function setPath(obj, path, value) {
   const keys = path.split('.');
   let o = obj;
-  keys.slice(0, -1).forEach((k) => (o = o[k]));
+  keys.slice(0, -1).forEach((k) => (o = o[k] ??= {}));
   o[keys.at(-1)] = value;
 }
 
@@ -541,6 +552,11 @@ document.addEventListener('change', (e) => {
   if (el.dataset.show) c.hidden = toggle(c.hidden, el.dataset.show, !el.checked);
   else if (el.dataset.enable) c.enabled = toggle(c.enabled, el.dataset.enable, el.checked);
   else if (el.id === 'm-enabled') cfg.moments.enabled = el.checked;
+  else if (el.id === 'm-nolimit') {
+    cfg.moments.maxPerJourney = el.checked ? null : 5;
+    markDirty('cfg');
+    return render();
+  }
   else if (el.dataset.mtype) cfg.moments.types = MOMENT_TYPES.filter((t) => (t === el.dataset.mtype ? el.checked : cfg.moments.types.includes(t)));
   else if (el.id === 'ed-id') {
     const next = el.value.trim();
@@ -622,7 +638,7 @@ document.addEventListener('click', async (e) => {
     return render();
   }
   if (d.upload) return upload(d.upload, d.accept);
-  if ('stepadd' in d) return editMoment((m) => { m.steps.push({ image: '', text: { en: '', ar: '' } }); touchMoment(m, 'steps'); });
+  if ('stepadd' in d) return editMoment((m) => { m.steps.push(blankStep()); touchMoment(m, 'steps'); });
   if (d.stepdel) return editMoment((m) => { m.steps.splice(Number(d.stepdel), 1); touchMoment(m, 'steps'); });
   if (d.stepmove) {
     const [i, dir] = d.stepmove.split(':').map(Number);

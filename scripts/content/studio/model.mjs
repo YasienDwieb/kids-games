@@ -8,6 +8,8 @@ export const OCCASION_NAMES = { ramadan: 'Ramadan', 'eid-al-fitr': 'Eid al-Fitr'
 export const MOMENT_TYPES = ['ayah', 'hadith', 'dua', 'howto'];
 export const TYPE_NAMES = { ayah: 'Ayah', hadith: 'Hadith', dua: 'Dua', howto: 'How-to' };
 export const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+/** Mirrors MAX_MOMENTS_PER_JOURNEY in src/sdk/content/validate.ts; null = no limit. */
+export const MAX_PER_JOURNEY = 20;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** When two windows overlap, Eid wins (same as activeOccasion.ts). */
 const PRECEDENCE = ['eid-al-fitr', 'eid-al-adha', 'ramadan'];
@@ -65,7 +67,9 @@ export function checkConfig(config) {
   }
   if (typeof m.enabled !== 'boolean') p.push('moments.enabled must be true or false');
   if (!Number.isInteger(m.every) || m.every < 2) p.push('moments.every must be a whole number, at least 2');
-  if (!Number.isInteger(m.maxPerJourney) || m.maxPerJourney < 0 || m.maxPerJourney > 5) p.push('moments.maxPerJourney must be 0 to 5');
+  if (m.maxPerJourney !== null && (!Number.isInteger(m.maxPerJourney) || m.maxPerJourney < 0 || m.maxPerJourney > MAX_PER_JOURNEY)) {
+    p.push(`moments.maxPerJourney must be 0 to ${MAX_PER_JOURNEY}, or no limit`);
+  }
   if (!Array.isArray(m.types) || m.types.some((x) => !MOMENT_TYPES.includes(x))) p.push('moments.types has an unknown type');
   return p;
 }
@@ -111,6 +115,10 @@ export function checkMoments(doc, { assets, emoji }) {
         });
       }
     }
+    for (const l of spokenLines(m)) {
+      if (!filled(l.file)) p.push(`no recording for ${l.label}`);
+      else if (!assets.includes(l.file)) p.push(`recording "${l.file}" for ${l.label} not found`);
+    }
     if (!filled(m.reviewedBy) || !filled(m.reviewedOn)) p.push(m.draft ? 'not reviewed yet' : 'marked ready but not reviewed');
     byId[m.id] = p;
   }
@@ -127,6 +135,9 @@ export function momentStatus(m, problems) {
 
 const bi = () => ({ en: '', ar: '' });
 
+/** A new how-to step. */
+export const blankStep = () => ({ image: '', text: bi(), voice: bi() });
+
 /** A new draft moment of `type`, with every field the type needs. */
 export function blankMoment(type, id) {
   const base = { id, type, draft: true, image: '', reviewedBy: '', reviewedOn: '', notes: '' };
@@ -134,11 +145,11 @@ export function blankMoment(type, id) {
     case 'ayah':
       return { ...base, surah: 1, ayahs: [1, 1], textAr: '', meaning: bi(), audio: '', recitation: { reciter: 'Mahmoud Khalil Al-Husary (Muallim)', origin: 'everyayah.com', permission: '' } };
     case 'hadith':
-      return { ...base, text: bi(), source: { book: '', number: '', grade: 'sahih' } };
+      return { ...base, text: bi(), voice: bi(), source: { book: '', number: '', grade: 'sahih' } };
     case 'dua':
-      return { ...base, text: bi(), textAr: '', source: { book: '', number: '' } };
+      return { ...base, text: bi(), voice: bi(), textAr: '', voiceAr: '', source: { book: '', number: '' } };
     default:
-      return { ...base, topic: 'wudu', source: { book: '', number: '' }, steps: [0, 1, 2].map(() => ({ image: '', text: bi() })) };
+      return { ...base, topic: 'wudu', source: { book: '', number: '' }, steps: [0, 1, 2].map(() => blankStep()) };
   }
 }
 
@@ -148,23 +159,34 @@ export function freeId(type, moments) {
   for (let n = 1; ; n++) if (!taken.has(`${type}-${n}`)) return `${type}-${n}`;
 }
 
-/** The lines a moment speaks, in play order: { lang, text, label }. */
+/**
+ * The lines a moment speaks, in play order: { lang, text, label, path, file }.
+ * `path` is where its recording's file name lives in the moment (e.g. 'voice.en'),
+ * `file` that name. A signed-off moment needs a recording for every line: the app
+ * never ships the computer voice for moments.
+ */
 export function spokenLines(m) {
+  const line = (lang, text, label, path) => ({ lang, text, label, path, file: getPath(m, path) ?? '' });
   switch (m.type) {
     case 'hadith':
-      return [{ lang: 'en', text: m.text?.en, label: 'English' }, { lang: 'ar', text: m.text?.ar, label: 'Arabic' }];
+      return [line('en', m.text?.en, 'English', 'voice.en'), line('ar', m.text?.ar, 'Arabic', 'voice.ar')];
     case 'dua':
       return [
-        { lang: 'en', text: m.text?.en, label: 'English meaning' },
-        { lang: 'ar', text: m.text?.ar, label: 'Arabic meaning' },
-        { lang: 'ar', text: m.textAr, label: 'The dua' },
+        line('en', m.text?.en, 'English meaning', 'voice.en'),
+        line('ar', m.text?.ar, 'Arabic meaning', 'voice.ar'),
+        line('ar', m.textAr, 'The dua', 'voiceAr'),
       ];
     case 'howto':
       return (m.steps ?? []).flatMap((s, i) => [
-        { lang: 'en', text: s.text?.en, label: `Step ${i + 1} · English` },
-        { lang: 'ar', text: s.text?.ar, label: `Step ${i + 1} · Arabic` },
+        line('en', s.text?.en, `Step ${i + 1} · English`, `steps.${i}.voice.en`),
+        line('ar', s.text?.ar, `Step ${i + 1} · Arabic`, `steps.${i}.voice.ar`),
       ]);
     default:
       return [];
   }
+}
+
+/** `obj` at a dotted path, or undefined. */
+export function getPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 }

@@ -30,8 +30,12 @@ refused if the file changed on disk since the page loaded (reload, then redo it)
   [ummulqura.org.sa](https://www.ummulqura.org.sa).
 - **Games**: Home order (▲▼ writes the full order; *Reset order* clears it), hide a
   game, turn on a game that ships with `dark: true`.
-- **Moments**: moments on/off, cadence (`every`, `maxPerJourney`), kinds; then the list,
-  an editor per type, a preview, the voice lines, and the review card.
+- **Moments**: moments on/off, cadence, kinds; then the list, an editor per type, a
+  preview, the voice lines, and the review card. Cadence: a moment sits after every
+  `every` games (at least 2) at fixed points in the journey, not on a timer, up to
+  `maxPerJourney` (0–20, or *no limit* = `null`). A journey never repeats a moment, so
+  it also shows at most as many as are ready. Slots a child is already past when
+  moments are turned on (or more are added) are skipped, so moments never pile up.
 
 **Run checks** runs the content tests with jest (`src/content`, `src/sdk/content`,
 `src/sdk/moments`, `src/sdk/occasion`), the same ones CI runs. The page's own problem
@@ -41,7 +45,9 @@ lists are a quick mirror of the app's validators (`scripts/content/studio/model.
 
 1. **New moment** (+ Ayah / Hadith / Dua / How-to) starts as a **draft**. Fill it in;
    the red box lists what's still missing. A picture is a file in `assets/` or a
-   bundled emoji (`emoji:🌙`) as a stand-in.
+   bundled emoji (`emoji:🌙`) as a stand-in. Every line the moment says needs an
+   uploaded **recording** per language (*Recording…* fields, Upload…): a hadith's text,
+   a dua's meaning and the dua itself, each how-to step.
 2. **Try it in the app.** Drafts never ship. A dev build shows them when started with
    the flag (set moments on, and a low `every` so they come up fast):
    ```bash
@@ -50,10 +56,10 @@ lists are a quick mirror of the app's validators (`scripts/content/studio/model.
 3. **Review.** A named person checks the text, the source and the picture, and signs
    off in the Review card (name + date). That clears `draft`: the moment ships.
    Editing anything but the notes afterwards sends it back to draft for a new review.
-4. **Voice.** Lines of moments that ship join the voice catalogue (`game: 'moments'`),
-   so record them: `npm run voice:catalog && npm run voice:generate` (or the Voice
-   Studio). Until then `voiceClips.test.ts` fails, and the app would use the device voice.
-   Drafts use the device voice and stay out of the catalogue.
+4. **Voice.** No synthetic voice ships for moments: sign-off needs a recording for every
+   line, and the app skips (and CI fails on) a signed-off moment missing one. A draft
+   without recordings uses the device voice in a dev build, and the studio preview uses
+   this computer's voice, both for testing only. Moments are not in the voice catalogue.
 5. **Commit** `moments.json` (and any new assets). CI (`src/content/moments/__tests__`)
    fails if a non-draft moment is incomplete, unsourced, unreviewed or points at a
    missing file, or if `assets.generated.ts` is out of step with `assets/`.

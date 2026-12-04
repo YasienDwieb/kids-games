@@ -11,7 +11,7 @@ import {
 } from './types';
 
 export const MIN_MOMENT_EVERY = 2;
-export const MAX_MOMENTS_PER_JOURNEY = 5;
+export const MAX_MOMENTS_PER_JOURNEY = 20;
 
 /** Today's behaviour: nothing hidden, no forced theme, moments off. */
 export const SAFE_DEFAULT: AppContentConfig = {
@@ -167,7 +167,10 @@ function moments(m: Obj, problems: string[]): MomentsConfig {
   return {
     enabled,
     every: int(m.every, 'moments.every', d.every, MIN_MOMENT_EVERY, Number.MAX_SAFE_INTEGER, problems),
-    maxPerJourney: int(m.maxPerJourney, 'moments.maxPerJourney', d.maxPerJourney, 0, MAX_MOMENTS_PER_JOURNEY, problems),
+    maxPerJourney:
+      m.maxPerJourney === null
+        ? null
+        : int(m.maxPerJourney, 'moments.maxPerJourney', d.maxPerJourney ?? MAX_MOMENTS_PER_JOURNEY, 0, MAX_MOMENTS_PER_JOURNEY, problems),
     types,
   };
 }

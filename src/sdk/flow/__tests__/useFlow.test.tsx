@@ -101,11 +101,12 @@ describe('with journey moments', () => {
       create(<MomentsProbe onResult={(r) => { latest = r; }} />);
     });
     await act(async () => { await Promise.resolve(); });
-    // a0 b0 [m0] a1 b1 [m1] a2 b2: a-0, a-1, b-0 done, so it resumes at the first open slot, m0, then b-1.
+    // a0 b0 [m0] a1 b1 [m1] a2 b2: a-0, a-1, b-0 done. The child is past m0, so it's skipped
+    // (no catching up on moments): b-1, then the next slot, m1.
     expect(latest!.total).toBe(8);
-    expect(latest!.unit?.key).toBe('moment-0');
-    await act(async () => { latest!.advance(); });
     expect(latest!.unit?.key).toBe('b-1');
+    await act(async () => { latest!.advance(); });
+    expect(latest!.unit?.key).toBe('moment-1');
   });
 
   // protects=moments play in their slots and count toward progress; fails_when=a moment slot resolves to no unit or the journey never finishes; no_claim=none beyond protects

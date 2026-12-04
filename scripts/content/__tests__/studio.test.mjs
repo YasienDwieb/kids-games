@@ -22,11 +22,11 @@ test('state carries config, moments, games, table and problems', async () => {
   const s = await (await fetch(`${url}/api/state`)).json();
   assert.equal(s.config.revision, CONFIG.revision);
   assert.equal(s.moments.moments[0].id, 'dua-eating');
-  assert.deepEqual(s.momentProblems.byId['dua-eating'], ['not reviewed yet']);
+  assert.ok(s.momentProblems.byId['dua-eating'].includes('not reviewed yet'));
+  assert.ok(s.momentProblems.byId['dua-eating'].includes('no recording for The dua'));
   assert.equal(s.games.length, 2);
   assert.equal(s.occasionTable.ramadan[0].ah, 1448);
   assert.equal(typeof s.configHash, 'string');
-  assert.equal(s.voice['en:Before we eat'], false);
 });
 
 // protects=saving config bumps the revision and refuses invalid or stale input; fails_when=a bad config is written or a conflict is ignored; no_claim=none beyond protects

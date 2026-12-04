@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
-import type { HowToStep, Moment, Source } from '@/sdk/moments/types';
+import type { HowToStep, Moment, Source, Voice } from '@/sdk/moments/types';
 
 /**
  * The editable form of journey moments (`moments.json`), written by the Content
@@ -8,6 +8,8 @@ import type { HowToStep, Moment, Source } from '@/sdk/moments/types';
  * turns it into the app's `Moment` objects plus the `moments` translations.
  */
 export type Bilingual = { en: string; ar: string };
+/** File names in ./assets of a line's recordings, per language. */
+export type VoiceFiles = { en?: string; ar?: string };
 
 type DocBase = {
   id: string;
@@ -31,9 +33,14 @@ export type MomentDoc =
       audio: string;
       recitation: { reciter: string; origin: string; permission: string };
     })
-  | (DocBase & { type: 'hadith'; text: Bilingual; source: Source & { grade: 'sahih' | 'hasan' } })
-  | (DocBase & { type: 'dua'; text: Bilingual; textAr: string; source: Source })
-  | (DocBase & { type: 'howto'; topic: 'wudu' | 'salah'; source: Source; steps: { image: string; text: Bilingual }[] });
+  | (DocBase & { type: 'hadith'; text: Bilingual; voice?: VoiceFiles; source: Source & { grade: 'sahih' | 'hasan' } })
+  | (DocBase & { type: 'dua'; text: Bilingual; voice?: VoiceFiles; textAr: string; voiceAr?: string; source: Source })
+  | (DocBase & {
+      type: 'howto';
+      topic: 'wudu' | 'salah';
+      source: Source;
+      steps: { image: string; text: Bilingual; voice?: VoiceFiles }[];
+    });
 
 export type MomentsDoc = { schemaVersion: 1; moments: MomentDoc[] };
 
@@ -66,7 +73,12 @@ export const momentKeys = {
   step: (id: string, i: number) => `${id}.step${i + 1}`,
 };
 
-/** Builds the app's moments from the JSON document. Never throws: a bad entry is skipped and named in `problems`. */
+/**
+ * Builds the app's moments from the JSON document. Never throws: a bad entry is
+ * skipped and named in `problems`. A signed-off moment needs an uploaded
+ * recording for every line it says (the app never ships a synthetic voice for
+ * moments); a draft may lack them and gets the device voice in a dev build.
+ */
 export function momentsFromJson(doc: unknown, r: Resolvers): MomentsFromJson {
   const out: MomentsFromJson = { moments: [], translations: { en: {}, ar: {} }, problems: [] };
   const list = (doc as MomentsDoc | null)?.moments;
@@ -95,6 +107,16 @@ export function momentsFromJson(doc: unknown, r: Resolvers): MomentsFromJson {
       continue;
     }
     const base = { id, image: img, ...reviewed };
+    const unrecorded: string[] = [];
+    const recording = (name: string | undefined, label: string): number | undefined => {
+      const mod = filled(name) ? r.assets[name] : undefined;
+      if (mod === undefined) unrecorded.push(label);
+      return mod;
+    };
+    const voice = (v: VoiceFiles | undefined, label: string): Voice => ({
+      en: recording(v?.en, `${label} (en)`),
+      ar: recording(v?.ar, `${label} (ar)`),
+    });
     let moment: Moment;
     switch (d.type) {
       case 'ayah': {
@@ -123,8 +145,11 @@ export function momentsFromJson(doc: unknown, r: Resolvers): MomentsFromJson {
         lines[momentKeys.text(id)] = d.text;
         moment =
           d.type === 'hadith'
-            ? { ...base, type: 'hadith', textKey: momentKeys.text(id), source: d.source }
-            : { ...base, type: 'dua', textKey: momentKeys.text(id), textAr: d.textAr, source: d.source };
+            ? { ...base, type: 'hadith', textKey: momentKeys.text(id), voice: voice(d.voice, 'the text'), source: d.source }
+            : {
+                ...base, type: 'dua', textKey: momentKeys.text(id), voice: voice(d.voice, 'the meaning'),
+                textAr: d.textAr, voiceAr: recording(d.voiceAr, 'the dua'), source: d.source,
+              };
         break;
       }
       case 'howto': {
@@ -133,7 +158,7 @@ export function momentsFromJson(doc: unknown, r: Resolvers): MomentsFromJson {
           const stepImg = image(s.image);
           if (!stepImg || !bilingual(s.text)) return true;
           lines[momentKeys.step(id, i)] = s.text;
-          steps.push({ image: stepImg, phraseKey: momentKeys.step(id, i) });
+          steps.push({ image: stepImg, phraseKey: momentKeys.step(id, i), voice: voice(s.voice, `step ${i + 1}`) });
           return false;
         });
         if (bad >= 0) {
@@ -146,6 +171,10 @@ export function momentsFromJson(doc: unknown, r: Resolvers): MomentsFromJson {
       default:
         fail(`unknown type "${(d as { type?: string }).type}"`);
         continue;
+    }
+    if (!d.draft && unrecorded.length > 0) {
+      fail(`no recording for ${unrecorded.join(', ')}`);
+      continue;
     }
     out.moments.push(moment);
     for (const [key, text] of Object.entries(lines)) {
@@ -167,27 +196,3 @@ function setPath(tree: Tree, key: string, value: string) {
   setPath(child, rest.join('.'), value);
 }
 
-/** Every line the moments speak, for the voice catalogue: meaning lines in the UI language, a dua's Arabic in Arabic. */
-export function momentVoiceLines(doc: MomentsDoc): { lang: 'en' | 'ar'; text: string; where: string }[] {
-  return doc.moments
-    .filter((d) => !d.draft)
-    .flatMap((d) => {
-      switch (d.type) {
-        case 'hadith':
-          return [{ lang: 'en' as const, text: d.text.en, where: 'Hadith' }, { lang: 'ar' as const, text: d.text.ar, where: 'Hadith' }];
-        case 'dua':
-          return [
-            { lang: 'en' as const, text: d.text.en, where: 'Dua meaning' },
-            { lang: 'ar' as const, text: d.text.ar, where: 'Dua meaning' },
-            { lang: 'ar' as const, text: d.textAr, where: 'Dua' },
-          ];
-        case 'howto':
-          return d.steps.flatMap((s) => [
-            { lang: 'en' as const, text: s.text.en, where: `How-to: ${d.topic}` },
-            { lang: 'ar' as const, text: s.text.ar, where: `How-to: ${d.topic}` },
-          ]);
-        default:
-          return []; // an ayah is its recitation; its meaning is not voiced
-      }
-    });
-}

@@ -1,20 +1,21 @@
-import { momentsFromJson, momentVoiceLines, type MomentDoc, type MomentsDoc } from '../fromJson';
+import { momentsFromJson, type MomentDoc, type MomentsDoc } from '../fromJson';
 
 const reviewed = { reviewedBy: 'Sheikh Test', reviewedOn: '2027-01-10' };
 const dua: MomentDoc = {
   ...reviewed, id: 'dua-eating', type: 'dua', image: 'eat.png',
-  text: { en: 'Before we eat', ar: 'قبل الأكل' }, textAr: 'بسم الله', source: { book: 'Abu Dawud', number: '3767' },
+  text: { en: 'Before we eat', ar: 'قبل الأكل' }, voice: { en: 'eat-en.m4a', ar: 'eat-ar.m4a' },
+  textAr: 'بسم الله', voiceAr: 'bismillah.m4a', source: { book: 'Abu Dawud', number: '3767' },
 };
 const howto: MomentDoc = {
   ...reviewed, id: 'wudu', type: 'howto', topic: 'wudu', image: 'emoji:✋', source: { book: 'Bukhari', number: '159' },
-  steps: [1, 2, 3].map((n) => ({ image: 'emoji:✋', text: { en: `step ${n}`, ar: `خطوة ${n}` } })),
+  steps: [1, 2, 3].map((n) => ({ image: 'emoji:✋', text: { en: `step ${n}`, ar: `خطوة ${n}` }, voice: { en: 'eat-en.m4a', ar: 'eat-ar.m4a' } })),
 };
 const ayah: MomentDoc = {
   ...reviewed, id: 'ayah-ikhlas', type: 'ayah', image: 'eat.png', surah: 112, ayahs: [1, 4], textAr: 'قل هو الله أحد',
   meaning: { en: 'Say: He is Allah, One', ar: 'قل هو الله أحد' }, audio: '112.m4a',
   recitation: { reciter: 'R', origin: 'O', permission: 'licence' },
 };
-const r = { assets: { 'eat.png': 11, '112.m4a': 12 }, emoji: (g: string) => (g === '✋' ? 21 : undefined), includeDrafts: false };
+const r = { assets: { 'eat.png': 11, '112.m4a': 12, 'eat-en.m4a': 13, 'eat-ar.m4a': 14, 'bismillah.m4a': 15 }, emoji: (g: string) => (g === '✋' ? 21 : undefined), includeDrafts: false };
 const docOf = (...moments: MomentDoc[]): MomentsDoc => ({ schemaVersion: 1, moments });
 
 describe('momentsFromJson', () => {
@@ -24,7 +25,8 @@ describe('momentsFromJson', () => {
     expect(out.problems).toEqual([]);
     expect(out.moments.map((m) => m.id)).toEqual(['dua-eating', 'wudu', 'ayah-ikhlas']);
     const [d, h, a] = out.moments;
-    expect(d.type === 'dua' && [d.textKey, d.image]).toEqual(['dua-eating.text', 11]);
+    expect(d.type === 'dua' && [d.textKey, d.image, d.voice, d.voiceAr]).toEqual(['dua-eating.text', 11, { en: 13, ar: 14 }, 15]);
+    expect(h.type === 'howto' && h.steps[0].voice).toEqual({ en: 13, ar: 14 });
     expect(h.type === 'howto' && h.steps.map((s) => s.phraseKey)).toEqual(['wudu.step1', 'wudu.step2', 'wudu.step3']);
     expect(a.type === 'ayah' && [a.meaningKey, a.audio]).toEqual(['ayah-ikhlas.meaning', 12]);
     expect(out.translations.en).toEqual({
@@ -64,8 +66,23 @@ describe('momentsFromJson', () => {
   });
 });
 
-// protects=only content that ships needs bundled voice clips, and every line it speaks is listed; fails_when=a draft's lines enter the catalogue or a dua's Arabic is left out; no_claim=does not check the clips exist (voiceClips.test.ts)
-it('momentVoiceLines lists what reviewed moments say, skipping drafts', () => {
-  const lines = momentVoiceLines(docOf(dua, { ...dua, id: 'd2', draft: true, text: { en: 'draft', ar: 'مسودة' } }, ayah));
-  expect(lines.map((l) => `${l.lang}:${l.text}`)).toEqual(['en:Before we eat', 'ar:قبل الأكل', 'ar:بسم الله']);
+// protects=no synthetic voice ships for moments: a signed-off moment without a recording for every line is skipped and named; fails_when=a reviewed moment builds with a line unrecorded, or a draft without recordings is refused; no_claim=does not play audio (views.test.tsx)
+it('needs a recording for every line of a signed-off moment, not of a draft', () => {
+  const out = momentsFromJson(
+    docOf(
+      { ...dua, voice: { en: 'eat-en.m4a' }, voiceAr: 'missing.m4a' },
+      { ...howto, steps: howto.type === 'howto' ? howto.steps.map((s, i) => (i === 1 ? { ...s, voice: undefined } : s)) : [] },
+    ),
+    r,
+  );
+  expect(out.moments).toEqual([]);
+  expect(out.problems).toEqual([
+    'dua-eating: no recording for the meaning (ar), the dua',
+    'wudu: no recording for step 2 (en), step 2 (ar)',
+  ]);
+
+  const draft = momentsFromJson(docOf({ ...dua, draft: true, voice: undefined, voiceAr: undefined }), { ...r, includeDrafts: true });
+  expect(draft.problems).toEqual([]);
+  const [d] = draft.moments;
+  expect(d.type === 'dua' && [d.voice, d.voiceAr]).toEqual([{ en: undefined, ar: undefined }, undefined]);
 });
