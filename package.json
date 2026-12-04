@@ -13,6 +13,9 @@
     "voice:generate": "node --env-file-if-exists=.env.local scripts/voice/generate.mjs",
     "test:voice": "node --test scripts/voice/__tests__/*.test.mjs",
     "voice:studio": "node --env-file-if-exists=.env.local scripts/voice/studio.mjs",
+    "content:studio": "node scripts/content/studio.mjs",
+    "content:assets": "node scripts/content/assets.mjs",
+    "test:content": "node --test scripts/content/__tests__/*.test.mjs",
     "test:analytics": "node --test scripts/analytics/__tests__/*.test.mjs",
     "analytics:dashboards": "node --env-file-if-exists=.env.local scripts/analytics/posthog-dashboards.mjs"
   },

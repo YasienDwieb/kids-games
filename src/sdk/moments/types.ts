@@ -1,3 +1,4 @@
+import type { ImageSourcePropType } from 'react-native';
 import type { MomentType } from '@/sdk/content/types';
 
 /** Who checked a moment and when. Both required: unreviewed content never shows. */
@@ -9,8 +10,8 @@ export type Source = { book: string; number: string };
 type Base = Reviewed & {
   /** Stable id, e.g. 'ayah-ikhlas'. */
   id: string;
-  /** Bundled illustration (`require('./ikhlas.png')`). */
-  image: number;
+  /** Bundled illustration: a file under `src/content/moments/assets/` or a bundled emoji. */
+  image: ImageSourcePropType;
 };
 
 export type AyahMoment = Base & {
@@ -21,7 +22,7 @@ export type AyahMoment = Base & {
   textAr: string;
   /** i18n key (namespace `moments`) for the meaning, voiced in the UI language. */
   meaningKey: string;
-  /** Bundled recitation (`require('./112.m4a')`). */
+  /** Bundled recitation (a file under `src/content/moments/assets/`). */
   audio: number;
   recitation: {
     reciter: string;
@@ -48,7 +49,7 @@ export type DuaMoment = Base & {
 };
 
 export type HowToStep = {
-  image: number;
+  image: ImageSourcePropType;
   /** i18n key (namespace `moments`) for the step, voiced as the prompt. */
   phraseKey: string;
 };

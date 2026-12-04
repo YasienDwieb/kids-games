@@ -1,4 +1,6 @@
 import { ACCENTS, getAllGames, OCCASION_IDS, occasionPhrase, type LanguageCode } from '@/sdk';
+import { momentVoiceLines, type MomentsDoc } from '@/content/moments/fromJson';
+import momentsDoc from '@/content/moments/moments.json';
 import { ARABIC_LETTERS, LATIN_LETTERS } from './_shared/letters';
 import { letterPhrase } from './_shared/letters/phrase';
 import { ANIMALS } from './animal-safari/constants';
@@ -80,6 +82,8 @@ export function voiceCatalog(): VoiceLine[] {
       });
     }
   }
+  // Journey moments that ship (drafts use the device voice until signed off).
+  momentVoiceLines(momentsDoc as MomentsDoc).forEach((l) => add(l.lang, l.text, { game: 'moments', where: l.where }));
   return [...lines.values()].sort((a, b) => a.lang.localeCompare(b.lang) || a.text.localeCompare(b.text));
 }
 
