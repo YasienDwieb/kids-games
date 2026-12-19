@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { COLORS } from '@/constants/colors';
 import { BORDER_RADIUS, OUTLINE, SHADOWS, SPACING } from '@/constants/dimensions';
 import { useSound } from '@/sdk/audio/useSound';
-import { useSpeech } from '@/sdk/speech/useSpeech';
 import { useChoiceHints } from '@/sdk/feedback/useChoiceHints';
 import { HintPulse } from '@/sdk/feedback/HintPulse';
 import type { HowToMoment, HowToStep } from '../types';
+import { useMomentVoice } from './useMomentVoice';
 
 /** Three choices: the right next step and two others from the same how-to, in a stable shuffle. */
 export function choicesFor(all: readonly HowToStep[], next: HowToStep, seed: number): HowToStep[] {
@@ -40,7 +40,7 @@ export function HowToView({
   size: number;
 }) {
   const { t } = useTranslation();
-  const { speak } = useSpeech();
+  const { say } = useMomentVoice();
   const { play } = useSound();
   const [placed, setPlaced] = useState(0);
   const [misses, setMisses] = useState(0);
@@ -53,8 +53,8 @@ export function HowToView({
   const correctIndex = next ? choices.indexOf(next) : -1;
 
   useEffect(() => {
-    if (next) void speak(t(`moments:${next.phraseKey}`));
-  }, [next, speak, t]);
+    if (next) void say({ text: t(`moments:${next.phraseKey}`), voice: next.voice });
+  }, [next, say, t]);
 
   const pick = (i: number) => {
     if (!next) return;

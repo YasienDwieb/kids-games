@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "moments": [
+    {
+      "id": "dua-eating",
+      "type": "dua",
+      "draft": true,
+      "image": "emoji:🍎",
+      "text": {
+        "en": "Before we eat, we say: In the name of Allah.",
+        "ar": "قَبْلَ أَنْ نَأْكُلَ نَقُولُ:"
+      },
+      "textAr": "بِسْمِ اللَّهِ",
+      "source": { "book": "Sunan Abi Dawud", "number": "3767" },
+      "reviewedBy": "",
+      "reviewedOn": "",
+      "notes": "Test content seeded by Claude. Check the text and the source before review; the picture is a stand-in."
+    },
+    {
+      "id": "dua-sleeping",
+      "type": "dua",
+      "draft": true,
+      "image": "emoji:🌙",
+      "text": {
+        "en": "Before we sleep, we say: In Your name, O Allah, I die and I live.",
+        "ar": "قَبْلَ أَنْ نَنَامَ نَقُولُ:"
+      },
+      "textAr": "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا",
+      "source": { "book": "Sahih al-Bukhari", "number": "6324" },
+      "reviewedBy": "",
+      "reviewedOn": "",
+      "notes": "Test content seeded by Claude. Check the text and the source before review; the picture is a stand-in."
+    },
+    {
+      "id": "hadith-kind-word",
+      "type": "hadith",
+      "draft": true,
+      "image": "emoji:🌸",
+      "text": {
+        "en": "The Prophet, peace be upon him, said: A kind word is a charity.",
+        "ar": "قَالَ النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ."
+      },
+      "source": { "book": "Sahih al-Bukhari", "number": "2989", "grade": "sahih" },
+      "reviewedBy": "",
+      "reviewedOn": "",
+      "notes": "Test content seeded by Claude. Check the text and the source before review; the picture is a stand-in."
+    },
+    {
+      "id": "hadith-smile",
+      "type": "hadith",
+      "draft": true,
+      "image": "emoji:☀",
+      "text": {
+        "en": "The Prophet, peace be upon him, said: Your smile to your brother is a charity.",
+        "ar": "قَالَ النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ."
+      },
+      "source": { "book": "Jami at-Tirmidhi", "number": "1956", "grade": "hasan" },
+      "reviewedBy": "",
+      "reviewedOn": "",
+      "notes": "Test content seeded by Claude. Check the text, grade and source before review; the picture is a stand-in."
+    }
+  ]
+}

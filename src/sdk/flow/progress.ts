@@ -1,6 +1,6 @@
 import { createStore, type Store } from '@/sdk/storage/createStore';
 import type { FlowAdapter } from './adapter';
-import { buildSequence, type SeqStep } from './sequence';
+import { buildSequence, MOMENTS_ID, type SeqStep } from './sequence';
 
 /**
  * Guided-journey checkpoint. Scoreless by design — we persist how far the
@@ -68,10 +68,20 @@ export function doneCounts(stepSequence: readonly SeqStep[], saved: FlowProgress
   return done;
 }
 
-/** First step of `sequence` whose unit isn't finished yet (= sequence.length when all are). */
+/**
+ * First step of `sequence` whose unit isn't finished yet (= sequence.length when all are).
+ *
+ * Moments are slots between games, not units to catch up on: only the slot
+ * right before the first open game step counts. Slots the child is already
+ * past (moments turned on, or more of them added, mid-journey) are skipped,
+ * so moments never come back to back.
+ */
 export function firstOpenStep(sequence: readonly SeqStep[], done: Record<string, number>): number {
-  const i = sequence.findIndex((s) => s.localIndex >= (done[s.gameId] ?? 0));
-  return i < 0 ? sequence.length : i;
+  const open = (s: SeqStep) => s.localIndex >= (done[s.gameId] ?? 0);
+  let game = sequence.findIndex((s) => s.gameId !== MOMENTS_ID && open(s));
+  if (game < 0) game = sequence.length;
+  const before = sequence[game - 1];
+  return before && before.gameId === MOMENTS_ID && open(before) ? game - 1 : game;
 }
 
 /** Where a saved journey resumes in the current sequence. */

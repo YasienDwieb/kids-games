@@ -90,13 +90,16 @@ describe('validateContentConfig', () => {
     expect(problems).toHaveLength(5);
   });
 
-  // protects=moment cadence stays within the limits the journey supports; fails_when=every < 2 or maxPerJourney outside 0..5 gets through; no_claim=does not test insertion (child D)
+  // protects=moment cadence stays within the limits the journey supports; fails_when=every < 2 or maxPerJourney outside 0..20 (or null) gets through; no_claim=does not test insertion (child D)
   it('clamps moment numbers into range', () => {
     const low = validateContentConfig(withPart('moments', { every: 1, maxPerJourney: -3 }));
     expect(low.config.moments.every).toBe(MIN_MOMENT_EVERY);
     expect(low.config.moments.maxPerJourney).toBe(0);
     const high = validateContentConfig(withPart('moments', { maxPerJourney: 99 }));
     expect(high.config.moments.maxPerJourney).toBe(MAX_MOMENTS_PER_JOURNEY);
+    const unlimited = validateContentConfig(withPart('moments', { maxPerJourney: null }));
+    expect(unlimited.config.moments.maxPerJourney).toBeNull();
+    expect(unlimited.problems).toEqual([]);
     expect(low.problems).toHaveLength(2);
     expect(high.problems).toHaveLength(1);
   });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { type ImageSourcePropType, Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/common/Icon';
 import { PressableButton } from '@/components/common/PressableButton';
@@ -17,7 +17,7 @@ export function MomentFrame({
   onDone,
   size,
 }: {
-  image: number;
+  image: ImageSourcePropType;
   children?: ReactNode;
   ready: boolean;
   onDone: () => void;

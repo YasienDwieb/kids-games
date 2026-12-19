@@ -5,7 +5,7 @@ import {
   resumeStep,
   legacySequence,
 } from '../progress';
-import { buildSequence } from '../sequence';
+import { buildSequence, insertMoments } from '../sequence';
 import type { FlowAdapter } from '../adapter';
 
 describe('per-game resume (game list can change)', () => {
@@ -75,5 +75,40 @@ describe('legacy step-only saves', () => {
     expect(doneCounts(legacySequence(subset), { step: 3, seed: 1, updatedAt: 1 })).toEqual({
       'match-up': 2, 'letter-land': 1,
     });
+  });
+});
+
+describe('moment slots on resume', () => {
+  const games = buildSequence([
+    { gameId: 'a', count: 10 },
+    { gameId: 'b', count: 10 },
+  ] as never);
+  const seq = insertMoments(games, { every: 4, max: 5, momentCount: 5 });
+  const walk = (done: Record<string, number>, n: number) => {
+    const d = { ...done };
+    const out: string[] = [];
+    for (let k = 0; k < n; k++) {
+      const s = seq[firstOpenStep(seq, d)];
+      out.push(`${s.gameId}#${s.localIndex}`);
+      d[s.gameId] = Math.max(d[s.gameId] ?? 0, s.localIndex + 1);
+    }
+    return out;
+  };
+
+  it('skips slots the child is already past (moments turned on mid-journey)', () => {
+    // 12 games played with moments off: the slots after games 4 and 8 are behind the child.
+    expect(walk({ a: 6, b: 6 }, 5)).toEqual(['moments#2', 'a#6', 'b#6', 'a#7', 'b#7']);
+  });
+
+  it('never puts two moments back to back', () => {
+    const steps = walk({}, seq.length);
+    steps.forEach((s, i) => {
+      if (i > 0 && s.startsWith('moments')) expect(steps[i - 1].startsWith('moments')).toBe(false);
+    });
+    expect(steps.filter((s) => s.startsWith('moments'))).toHaveLength(4);
+  });
+
+  it('still plays the slot right after the last finished game', () => {
+    expect(walk({ a: 2, b: 2 }, 2)).toEqual(['moments#0', 'a#2']);
   });
 });

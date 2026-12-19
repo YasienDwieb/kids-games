@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗂️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --canvas: #FFF7E0; --ink: #1B1B2F; --zap: #FFE135; --grape: #7B4DFF; --grape-t: #EDE6FF; --white: #fff; --muted: #6b6880;
+  --coral: #FF6B5E; --coral-t: #FFE3DF; --green: #7DDB3C; --green-t: #E6F8D9; --blue: #2EC4F1; --blue-t: #DDF5FD;
+  --sh-sm: 3px 3px 0 var(--ink); --sh-md: 5px 5px 0 var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--canvas); color: var(--ink); font: 800 15px/1.4 Nunito, system-ui, sans-serif; }
+body { padding-bottom: 120px; background-image: radial-gradient(rgba(27,27,47,.07) 1.2px, transparent 1.3px); background-size: 18px 18px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+a { color: var(--grape); }
+.display { font-family: 'Lilita One', system-ui, sans-serif; font-weight: 400; letter-spacing: .3px; }
+.ar { font-family: 'Baloo Bhaijaan 2', 'IBM Plex Sans Arabic', sans-serif; direction: rtl; }
+
+header { position: sticky; top: 0; z-index: 20; background: var(--zap); border-bottom: 3px solid var(--ink); padding: 14px 24px 0; }
+.bar { display: flex; align-items: center; gap: 14px; max-width: 1400px; margin: 0 auto; flex-wrap: wrap; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.badge-logo { width: 52px; height: 52px; border-radius: 16px; background: var(--grape); border: 3px solid var(--ink); box-shadow: var(--sh-sm); display: grid; place-items: center; font-size: 28px; transform: rotate(-6deg); }
+.logo h1 { margin: 0; font-size: 30px; line-height: 1; }
+.logo small { display: block; font: 800 12px Nunito; opacity: .7; margin-top: 3px; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 8px; background: var(--white); border: 3px solid var(--ink); border-radius: 999px; padding: 6px 14px; box-shadow: var(--sh-sm); }
+.btn { border: 3px solid var(--ink); background: var(--white); border-radius: 14px; padding: 7px 14px; box-shadow: var(--sh-sm); }
+.btn:active:not(:disabled) { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn.primary { background: var(--grape); color: var(--white); }
+.btn.go { background: var(--green); }
+.btn.warn { background: var(--coral); color: var(--white); }
+.btn.small { padding: 3px 10px; border-width: 2.5px; border-radius: 10px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+.tabs { display: flex; gap: 6px; max-width: 1400px; margin: 12px auto 0; }
+.tab { border: 3px solid var(--ink); border-bottom: none; background: rgba(255,255,255,.55); border-radius: 14px 14px 0 0; padding: 8px 18px 6px; font-family: 'Lilita One'; font-size: 18px; }
+.tab.on { background: var(--canvas); }
+.tab .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); margin-inline-start: 6px; vertical-align: 2px; }
+
+main { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+.card { background: var(--white); border: 3px solid var(--ink); border-radius: 20px; box-shadow: var(--sh-md); padding: 16px 18px; margin-bottom: 18px; }
+.card h2 { margin: 0 0 4px; font-size: 22px; }
+.card .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; align-items: start; }
+.chip { border: 3px solid var(--ink); background: var(--white); border-radius: 999px; padding: 6px 14px; box-shadow: var(--sh-sm); white-space: nowrap; }
+.chip.on { background: var(--ink); color: var(--white); }
+.problems { background: var(--coral-t); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; margin: 0 0 14px; font-size: 13px; }
+.problems ul { margin: 4px 0 0; padding-inline-start: 18px; }
+.ok-note { background: var(--green-t); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; font-size: 13px; }
+.muted { color: var(--muted); font-size: 13px; }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+label.f > span { color: var(--muted); }
+input[type=text], input[type=number], input[type=date], select, textarea {
+  border: 2.5px solid var(--ink); border-radius: 12px; padding: 7px 10px; background: var(--white); outline: none; min-width: 0; font-weight: 700; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--grape-t); }
+textarea { resize: vertical; min-height: 64px; }
+textarea.ar, input.ar { font-size: 20px; font-weight: 800; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 12px; margin-bottom: 12px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.switch input { appearance: none; width: 50px; height: 28px; border: 3px solid var(--ink); border-radius: 999px; background: var(--white); position: relative; cursor: pointer; margin: 0; }
+.switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: left .15s; }
+.switch input:checked { background: var(--green); }
+.switch input:checked::after { left: 24px; }
+
+/* themes */
+.today { display: flex; align-items: center; gap: 16px; }
+.today .big { font-size: 56px; line-height: 1; }
+.today b { font-family: 'Lilita One'; font-weight: 400; font-size: 28px; display: block; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: start; padding: 6px 8px; border-bottom: 2px solid rgba(27,27,47,.1); }
+th { font-size: 12px; color: var(--muted); }
+tr.now td { background: var(--zap); }
+tr.over td { background: var(--grape-t); }
+
+/* games */
+.game { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-bottom: 2px solid rgba(27,27,47,.1); }
+.game.off { opacity: .5; }
+.game .ic { font-size: 28px; width: 40px; text-align: center; }
+.game .nm { flex: 1; }
+.game .nm small { display: block; color: var(--muted); font-size: 12px; }
+.tag { font-size: 11px; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; background: var(--zap); }
+.tag.draft { background: var(--zap); }
+.tag.ready { background: var(--green); }
+.tag.broken { background: var(--coral); color: var(--white); }
+.tag.clip { background: var(--green-t); }
+.tag.tts { background: var(--blue-t); }
+
+/* moments */
+.mlayout { display: grid; grid-template-columns: 290px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .mlayout { grid-template-columns: 1fr; } }
+.mlist { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 150px; }
+.mitem { text-align: start; background: var(--white); border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--sh-sm); padding: 8px 10px; display: flex; gap: 10px; align-items: center; }
+.mitem.on { background: var(--grape-t); transform: translate(-2px,-2px); box-shadow: var(--sh-md); }
+.mitem img, .thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 10px; border: 2px solid var(--ink); background: var(--canvas); flex: none; }
+.mitem .t { flex: 1; min-width: 0; }
+.mitem .t div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mitem .t small { color: var(--muted); font-size: 12px; }
+.pic { display: flex; gap: 8px; align-items: center; }
+.pic input[type=text] { flex: 1; }
+.step { border: 2.5px dashed var(--ink); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+.preview { background: var(--canvas); border: 3px solid var(--ink); border-radius: 26px; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px; position: relative; overflow: hidden; }
+.preview .pcard { background: var(--white); border: 3px solid var(--ink); border-radius: 22px; box-shadow: var(--sh-md); padding: 12px; }
+.preview .pcard img { width: 160px; height: 160px; object-fit: contain; display: block; }
+.preview .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.preview .ayah { font-size: 24px; line-height: 1.8; text-align: center; max-width: 360px; }
+.preview .check { width: 64px; height: 64px; border-radius: 50%; background: var(--green); border: 3px solid var(--ink); box-shadow: var(--sh-sm); display: grid; place-items: center; font-size: 30px; }
+.preview .strip { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.preview .strip div { background: var(--white); border: 3px solid var(--ink); border-radius: 14px; padding: 4px; text-align: center; font-size: 11px; width: 92px; }
+.preview .strip img { width: 70px; height: 70px; object-fit: contain; }
+.lines { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.line { display: flex; gap: 10px; align-items: center; background: var(--white); border: 2.5px solid var(--ink); border-radius: 12px; padding: 6px 10px; }
+.line .tx { flex: 1; }
+.line .tx.ar { font-size: 18px; text-align: right; }
+.play { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: var(--blue); box-shadow: 2px 2px 0 var(--ink); }
+.signoff { background: var(--green-t); }
+
+/* save bar + checks */
+.savebar { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; background: var(--ink); color: var(--white); padding: 12px 24px; display: none; }
+.savebar.show { display: block; }
+.savebar .row { max-width: 1400px; margin: 0 auto; }
+.savebar .btn { color: var(--ink); }
+.toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--white); border-radius: 14px; padding: 10px 16px; box-shadow: var(--sh-sm); max-width: 680px; white-space: pre-wrap; display: none; }
+.toast.err { background: var(--coral); }
+.checks pre { white-space: pre-wrap; font-size: 12px; max-height: 320px; overflow: auto; background: var(--canvas); border: 2px solid var(--ink); border-radius: 12px; padding: 10px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo"><div class="badge-logo">🗂️</div><div><h1 class="display">Content Studio</h1><small>What the app shows, edited here. A dev app reloads with each save.</small></div></div>
+    <div class="spacer"></div>
+    <span class="pill" id="rev"></span>
+    <button class="btn" id="check">Run checks</button>
+    <button class="btn" id="reload">Reload</button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<div class="savebar" id="savebar"><div class="row"><span id="savewhat"></span><div class="spacer"></div><button class="btn" id="discard">Discard</button><button class="btn go" id="save">Save</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import {
+  OCCASION_IDS, OCCASION_NAMES, MOMENT_TYPES, TYPE_NAMES, activeOccasion, windowsFor, orderedGames, isShown,
+  checkConfig, checkMoments, momentStatus, blankMoment, blankStep, freeId, spokenLines, MAX_PER_JOURNEY,
+} from './model.mjs';
+
+const OCC_EMOJI = { ramadan: '🌙', 'eid-al-fitr': '🎉', 'eid-al-adha': '🐑' };
+let S = null;          // last server state
+let cfg = null;        // editable config.json
+let doc = null;        // editable moments.json
+let dirty = { cfg: false, doc: false };
+let tab = localStorage.getItem('cs:tab') || 'themes';
+let selected = null;
+let tryDate = null;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+function toast(text, err = false) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.className = `toast${err ? ' err' : ''}`;
+  t.style.display = 'block';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.style.display = 'none'), err ? 7000 : 3000);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+async function load() {
+  S = await api('/api/state');
+  cfg = clone(S.config);
+  doc = clone(S.moments);
+  dirty = { cfg: false, doc: false };
+  if (!selected || !doc.moments.some((m) => m.id === selected)) selected = doc.moments[0]?.id ?? null;
+  render();
+}
+
+function markDirty(which) {
+  dirty[which] = true;
+  renderChrome();
+}
+
+// ---------- pictures ----------
+const picUrl = (name) => (!name ? '' : name.startsWith('emoji:') ? `/emoji/${encodeURIComponent(name.slice(6))}` : `/asset/${encodeURIComponent(name)}`);
+const imgTag = (name, cls = '') => (name ? `<img class="${cls}" src="${picUrl(name)}" alt="" onerror="this.style.visibility='hidden'">` : `<span class="thumb ${cls}"></span>`);
+const pictureOptions = () =>
+  [...S.assets.filter((a) => !/\.(m4a|mp3)$/.test(a)), ...S.emoji.map((e) => `emoji:${e}`)].map((v) => `<option value="${esc(v)}">`).join('');
+
+// ---------- chrome ----------
+function renderChrome() {
+  const tabs = [['themes', 'Themes', dirty.cfg], ['games', 'Games', dirty.cfg], ['moments', 'Moments', dirty.cfg || dirty.doc]];
+  $('#tabs').innerHTML = tabs.map(([id, name, d]) => `<button class="tab${tab === id ? ' on' : ''}" data-tab="${id}">${name}${d ? '<span class="dot"></span>' : ''}</button>`).join('');
+  $('#rev').innerHTML = `config <b>${esc(cfg.revision)}</b>`;
+  const what = [dirty.cfg && 'settings (config.json)', dirty.doc && 'moments (moments.json)'].filter(Boolean);
+  $('#savebar').classList.toggle('show', what.length > 0);
+  $('#savewhat').textContent = `Unsaved changes: ${what.join(' and ')}`;
+  const c = S.check;
+  $('#check').textContent = c.running ? 'Checking…' : c.ok === true ? 'Checks ✓' : c.ok === false ? 'Checks ✗' : 'Run checks';
+  $('#check').disabled = c.running;
+}
+
+function render() {
+  renderChrome();
+  const main = $('#main');
+  if (tab === 'themes') main.innerHTML = themesHtml();
+  else if (tab === 'games') main.innerHTML = gamesHtml();
+  else main.innerHTML = momentsHtml();
+  if (tab === 'moments') renderMomentLive();
+}
+
+function problemsBox(list, title) {
+  return list.length ? `<div class="problems"><b>${esc(title)}</b><ul>${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : '';
+}
+
+function checksCard() {
+  const c = S.check;
+  if (!c.at && !c.running) return '';
+  return `<div class="card checks"><h2 class="display">Checks ${c.running ? '(running…)' : c.ok ? '✓ passed' : '✗ failed'}</h2>
+    <p class="sub">The content tests (jest): config, moments, occasions. Same as CI.</p><pre>${esc(c.output)}</pre></div>`;
+}
+
+// ---------- themes ----------
+function themesHtml() {
+  const t = cfg.themes;
+  const today = tryDate || S.today;
+  const on = activeOccasion(today, t, S.occasionTable);
+  const forceChips = [[null, 'Follow the calendar'], ...OCCASION_IDS.map((id) => [id, `${OCC_EMOJI[id]} ${OCCASION_NAMES[id]}`]), ['none', 'Never theme']]
+    .map(([v, label]) => `<button class="chip${t.force === v ? ' on' : ''}" data-force="${v ?? ''}">${esc(label)}</button>`).join('');
+  const tables = OCCASION_IDS.map((id) => {
+    const overrides = t.dates[id] ?? [];
+    const rows = S.occasionTable[id].map((w) => {
+      const year = w.start.slice(0, 4);
+      const oi = overrides.findIndex((o) => o.start.slice(0, 4) === year);
+      const o = overrides[oi];
+      const used = o ?? w;
+      const now = used.start <= today && today <= used.end;
+      return `<tr class="${now ? 'now' : ''} ${o ? 'over' : ''}"><td>${w.ah} AH</td><td>${w.start} → ${w.end}</td>
+        <td>${o ? `<input type="date" value="${o.start}" data-ov="${id}:${oi}:start"> → <input type="date" value="${o.end}" data-ov="${id}:${oi}:end">` : '<span class="muted">bundled</span>'}</td>
+        <td>${o ? `<button class="btn small" data-unov="${id}:${oi}">Use bundled</button>` : `<button class="btn small" data-addov="${id}:${w.start}:${w.end}">Override</button>`}</td></tr>`;
+    }).join('');
+    return `<h3 class="display" style="margin:14px 0 6px">${OCC_EMOJI[id]} ${OCCASION_NAMES[id]}</h3>
+      <table><thead><tr><th>Year</th><th>Bundled (Umm al-Qura)</th><th>Override</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  }).join('');
+  return `${problemsBox(checkConfig(cfg), 'Fix before saving')}
+  <div class="grid2">
+    <div class="card"><h2 class="display">What the app shows</h2><p class="sub">With these settings, on the date below.</p>
+      <div class="today"><div class="big">${on ? OCC_EMOJI[on] : '🏠'}</div><div><b>${on ? OCCASION_NAMES[on] : 'No theme'}</b>
+      <span class="muted">${t.force ? 'Forced: dates are ignored.' : 'Picked by date.'}</span></div></div>
+      <div class="row" style="margin-top:12px"><label class="f"><span>Date</span><input type="date" id="trydate" value="${today}"></label>
+      ${tryDate ? '<button class="btn small" id="trytoday">Back to today</button>' : ''}</div></div>
+    <div class="card"><h2 class="display">Force a theme</h2><p class="sub">For testing on a device: the dev app reloads on save. Put it back to "Follow the calendar" before a release.</p>
+      <div class="row">${forceChips}</div></div>
+  </div>
+  <div class="card"><h2 class="display">Occasion dates</h2>
+    <p class="sub">Bundled from the Umm al-Qura calendar. Check each against <a href="https://www.ummulqura.org.sa" target="_blank" rel="noopener">ummulqura.org.sa</a>; override a year if it moves (e.g. the moon sighting shifts Eid). Highlighted: the window that contains the date above.</p>
+    ${tables}</div>
+  ${checksCard()}`;
+}
+
+// ---------- games ----------
+function gamesHtml() {
+  const c = cfg.catalogue;
+  const list = orderedGames(S.games, c);
+  const rows = list.map((g, i) => {
+    const shown = isShown(g, c);
+    return `<div class="game${shown ? '' : ' off'}">
+      <div class="row" style="gap:4px"><button class="btn small" data-move="${i}:-1" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-move="${i}:1" ${i === list.length - 1 ? 'disabled' : ''}>▼</button></div>
+      <div class="ic">${esc(g.icon)}</div><div class="nm">${esc(g.name)}<small>${esc(g.id)}${c.order.includes(g.id) ? ' · placed' : ''}</small></div>
+      ${g.dark ? `<label class="switch"><span class="tag">ships hidden</span><input type="checkbox" data-enable="${g.id}" ${c.enabled.includes(g.id) ? 'checked' : ''}> turned on</label>` : ''}
+      <label class="switch"><input type="checkbox" data-show="${g.id}" ${c.hidden.includes(g.id) ? '' : 'checked'}> shown</label></div>`;
+  }).join('');
+  return `${problemsBox(checkConfig(cfg), 'Fix before saving')}
+  <div class="card"><div class="row"><div><h2 class="display">Games on Home</h2>
+    <p class="sub">Order on the Home rail and in the journey. Hidden games leave Home, the category chips, the journey and the Settings journey picker.</p></div>
+    <div class="spacer"></div><button class="btn small" id="resetorder" ${c.order.length ? '' : 'disabled'}>Reset order</button></div>${rows}</div>
+  ${checksCard()}`;
+}
+
+// ---------- moments ----------
+const current = () => doc.moments.find((m) => m.id === selected) ?? null;
+const problemsNow = () => checkMoments(doc, { assets: S.assets, emoji: S.emoji });
+
+function momentsHtml() {
+  const m = cfg.moments;
+  const { byId } = problemsNow();
+  const items = doc.moments.map((x) => {
+    const st = momentStatus(x, byId[x.id] ?? []);
+    const title = x.type === 'ayah' ? `Surah ${x.surah}` : x.type === 'howto' ? `How to: ${x.topic}` : x.text?.en || '(no text yet)';
+    return `<button class="mitem${x.id === selected ? ' on' : ''}" data-pick="${esc(x.id)}">${imgTag(x.image)}
+      <div class="t"><div>${esc(title)}</div><small>${TYPE_NAMES[x.type] ?? x.type} · ${esc(x.id)}</small></div><span class="tag ${st}" data-status="${esc(x.id)}">${st}</span></button>`;
+  }).join('');
+  const shipping = doc.moments.filter((x) => momentStatus(x, byId[x.id] ?? []) === 'ready').length;
+  return `${problemsBox(checkConfig(cfg), 'Fix before saving')}
+  <div class="card"><div class="row"><h2 class="display">In the journey</h2><div class="spacer"></div>
+    <label class="switch"><input type="checkbox" id="m-enabled" ${m.enabled ? 'checked' : ''}> moments on</label></div>
+    <p class="sub">Moments sit between games at fixed points in the journey, not on a timer. A journey never repeats a moment, so it can't show more moments than are ready.</p>
+    <p class="sub">${shipping} ready moment(s) ship. Drafts show only in a dev build started with <code>EXPO_PUBLIC_MOMENTS_DRAFTS=1</code>. Parents can still turn moments off in Settings.</p>
+    <div class="row">
+      <label class="f"><span>Games between moments (at least 2)</span><input type="number" min="2" max="20" id="m-every" value="${m.every}"></label>
+      <div class="f"><span class="muted">Most moments in one journey</span><div class="row">
+        <input type="number" min="0" max="${MAX_PER_JOURNEY}" id="m-max" value="${m.maxPerJourney ?? ''}" ${m.maxPerJourney === null ? 'disabled' : ''}>
+        <label class="switch"><input type="checkbox" id="m-nolimit" ${m.maxPerJourney === null ? 'checked' : ''}> no limit</label></div></div>
+      <div class="f"><span class="muted">Kinds</span><div class="row">${MOMENT_TYPES.map((t) => `<label class="switch"><input type="checkbox" data-mtype="${t}" ${m.types.includes(t) ? 'checked' : ''}> ${TYPE_NAMES[t]}</label>`).join('')}</div></div>
+    </div></div>
+  <div class="mlayout">
+    <div class="mlist">${items || '<p class="muted">No moments yet.</p>'}
+      <div class="card" style="padding:10px 12px;margin:0"><div class="muted">New moment</div><div class="row" style="margin-top:6px">${MOMENT_TYPES.map((t) => `<button class="btn small" data-new="${t}">+ ${TYPE_NAMES[t]}</button>`).join('')}</div></div>
+    </div>
+    <div id="editor">${editorHtml()}</div>
+  </div>
+  <datalist id="pics">${pictureOptions()}</datalist>
+  <datalist id="audios">${S.assets.filter((a) => /\.(m4a|mp3)$/.test(a)).map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
+  ${checksCard()}`;
+}
+
+const field = (label, path, value, opts = {}) => {
+  const cls = opts.ar ? 'ar' : '';
+  const input = opts.area
+    ? `<textarea class="${cls}" data-bind="${path}" ${opts.ar ? 'dir="rtl"' : ''}>${esc(value)}</textarea>`
+    : `<input type="${opts.type || 'text'}" class="${cls}" data-bind="${path}" value="${esc(value)}" ${opts.list ? `list="${opts.list}"` : ''} ${opts.ar ? 'dir="rtl"' : ''}>`;
+  return `<label class="f" ${opts.wide ? 'style="grid-column:1/-1"' : ''}><span>${esc(label)}</span>${input}</label>`;
+};
+const picField = (label, path, value) => `<label class="f" style="grid-column:1/-1"><span>${esc(label)}</span><div class="pic">${imgTag(value, 'thumb')}
+  <input type="text" data-bind="${path}" value="${esc(value)}" list="pics" placeholder="a file in assets/, or emoji:🌙">
+  <button class="btn small" data-upload="${path}" data-accept="image/png,image/jpeg,image/webp">Upload…</button></div></label>`;
+
+const AUDIO_ACCEPT = 'audio/mp4,audio/x-m4a,audio/mpeg,.m4a,.mp3';
+const voiceField = (label, path, value) => `<label class="f" style="grid-column:1/-1"><span>${esc(label)}</span><div class="pic">
+  <input type="text" data-bind="${path}" value="${esc(value ?? '')}" list="audios" placeholder="a recording in assets/, e.g. ${esc(path.replace(/\./g, '-'))}.m4a">
+  <button class="btn small" data-upload="${path}" data-accept="${AUDIO_ACCEPT}">Upload…</button></div></label>`;
+
+function editorHtml() {
+  const m = current();
+  if (!m) return '<div class="card"><p class="muted">Pick a moment, or make a new one.</p></div>';
+  let body = '';
+  if (m.type === 'ayah') {
+    body = `<div class="fields">${field('Surah', 'surah', m.surah, { type: 'number' })}${field('First ayah', 'ayahs.0', m.ayahs[0], { type: 'number' })}${field('Last ayah', 'ayahs.1', m.ayahs[1], { type: 'number' })}</div>
+      <div class="fields">${field('The ayahs (Uthmani text, verified)', 'textAr', m.textAr, { area: true, ar: true, wide: true })}
+      ${field('Meaning, English', 'meaning.en', m.meaning.en, { area: true })}${field('Meaning, Arabic', 'meaning.ar', m.meaning.ar, { area: true, ar: true })}</div>
+      <div class="fields"><label class="f" style="grid-column:1/-1"><span>Recitation file</span><div class="pic"><input type="text" data-bind="audio" value="${esc(m.audio)}" list="audios" placeholder="e.g. 112.m4a">
+        <button class="btn small" data-upload="audio" data-accept="${AUDIO_ACCEPT}">Upload…</button></div></label>
+      ${field('Reciter', 'recitation.reciter', m.recitation.reciter)}${field('Where the file is from', 'recitation.origin', m.recitation.origin)}
+      ${field('Permission to bundle it (required)', 'recitation.permission', m.recitation.permission, { area: true, wide: true })}</div>`;
+  } else {
+    const src = `${field('Book', 'source.book', m.source.book)}${field('Number', 'source.number', m.source.number)}`;
+    const grade = m.type === 'hadith' ? `<label class="f"><span>Grade</span><select data-bind="source.grade">${['sahih', 'hasan'].map((g) => `<option ${m.source.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>` : '';
+    if (m.type === 'howto') {
+      const steps = m.steps.map((s, i) => `<div class="step"><div class="row"><b>Step ${i + 1}</b><div class="spacer"></div>
+          <button class="btn small" data-stepmove="${i}:-1" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-stepmove="${i}:1" ${i === m.steps.length - 1 ? 'disabled' : ''}>▼</button>
+          <button class="btn small" data-stepdel="${i}">Remove</button></div>
+        <div class="fields">${picField('Picture', `steps.${i}.image`, s.image)}${field('Prompt, English', `steps.${i}.text.en`, s.text.en)}${field('Prompt, Arabic', `steps.${i}.text.ar`, s.text.ar, { ar: true })}
+        ${voiceField('Recording, English', `steps.${i}.voice.en`, s.voice?.en)}${voiceField('Recording, Arabic', `steps.${i}.voice.ar`, s.voice?.ar)}</div></div>`).join('');
+      body = `<div class="fields"><label class="f"><span>Topic</span><select data-bind="topic">${['wudu', 'salah'].map((t) => `<option ${m.topic === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${src}</div>
+        <p class="muted">The child taps the next step out of three; 3–4 steps per journey unit (8 steps → 2 units).</p>${steps}<button class="btn small" data-stepadd>+ Step</button>`;
+    } else {
+      body = `<div class="fields">${field(m.type === 'dua' ? 'Meaning, English (said first)' : 'Text, English', 'text.en', m.text.en, { area: true })}
+        ${field(m.type === 'dua' ? 'Meaning, Arabic (said first)' : 'Text, Arabic', 'text.ar', m.text.ar, { area: true, ar: true })}
+        ${m.type === 'dua' ? field('The dua in Arabic (said after the meaning)', 'textAr', m.textAr, { area: true, ar: true, wide: true }) : ''}</div>
+        <div class="fields">${voiceField(m.type === 'dua' ? 'Recording of the meaning, English' : 'Recording, English', 'voice.en', m.voice?.en)}
+        ${voiceField(m.type === 'dua' ? 'Recording of the meaning, Arabic' : 'Recording, Arabic', 'voice.ar', m.voice?.ar)}
+        ${m.type === 'dua' ? voiceField('Recording of the dua', 'voiceAr', m.voiceAr) : ''}</div>
+        <div class="fields">${src}${grade}</div>`;
+    }
+  }
+  const reviewer = localStorage.getItem('cs:reviewer') || '';
+  return `<div class="card"><div class="row"><h2 class="display">${TYPE_NAMES[m.type]}</h2><span class="tag" id="ed-status"></span><div class="spacer"></div>
+      <label class="f"><span>Id</span><input type="text" id="ed-id" value="${esc(m.id)}" style="width:200px"></label>
+      <button class="btn small warn" id="ed-del">Delete</button></div>
+    <div id="ed-problems"></div>
+    <div class="fields">${picField('Picture', 'image', m.image)}</div>${body}
+    <div class="fields">${field('Notes for the reviewer (not shown in the app)', 'notes', m.notes ?? '', { area: true, wide: true })}</div></div>
+  <div class="card"><h2 class="display">Preview</h2><p class="sub">Roughly how the moment looks in the journey. Voice: the uploaded recording. A line without one plays this computer's voice here, and a draft in a dev build uses the device voice; neither ever ships, since sign-off needs a recording for every line.</p>
+    <div id="preview" class="preview"></div><div class="lines" id="lines"></div></div>
+  <div class="card signoff"><h2 class="display">Review</h2>
+    ${m.draft ? `<p class="sub">A named person checks the text, the source and the picture, then signs off here. Signing off marks it ready to ship.</p>
+      <div class="row"><label class="f"><span>Reviewed by</span><input type="text" id="rv-by" value="${esc(reviewer)}" placeholder="Full name"></label>
+      <label class="f"><span>On</span><input type="date" id="rv-on" value="${S.today}"></label><button class="btn go" id="rv-sign">Sign off</button></div>`
+      : `<p class="sub">Signed off by <b>${esc(m.reviewedBy)}</b> on <b>${esc(m.reviewedOn)}</b>. Editing anything but the notes sends it back to draft for a new review.</p>
+      <button class="btn" id="rv-undo">Back to draft</button>`}</div>`;
+}
+
+/** Status badges, problems, preview and voice lines: everything that follows the fields as you type. */
+function renderMomentLive() {
+  const { byId } = problemsNow();
+  for (const el of document.querySelectorAll('[data-status]')) {
+    const x = doc.moments.find((y) => y.id === el.dataset.status);
+    if (!x) continue;
+    const st = momentStatus(x, byId[x.id] ?? []);
+    el.className = `tag ${st}`;
+    el.textContent = st;
+  }
+  const m = current();
+  if (!m || !$('#preview')) return;
+  const probs = byId[m.id] ?? [];
+  const st = momentStatus(m, probs);
+  $('#ed-status').className = `tag ${st}`;
+  $('#ed-status').textContent = st;
+  const todo = probs.filter((p) => p !== 'not reviewed yet');
+  $('#ed-problems').innerHTML = todo.length ? problemsBox(todo, m.draft ? 'Before sign-off' : 'This would fail CI') : '';
+  const sign = $('#rv-sign');
+  if (sign) {
+    sign.disabled = todo.length > 0;
+    sign.title = todo.length ? 'Fix the list above first' : '';
+  }
+  for (const pic of document.querySelectorAll('.pic')) {
+    const input = pic.querySelector('input[data-bind]');
+    const img = pic.querySelector('img, .thumb');
+    if (input && img && input.list?.id === 'pics') img.outerHTML = imgTag(input.value, 'thumb');
+  }
+
+  const check = '<div class="check">✓</div>';
+  if (m.type === 'howto') {
+    $('#preview').innerHTML = `<div class="col"><div class="strip">${m.steps.map((s, i) => `<div>${imgTag(s.image)}<br>${i + 1}. ${esc(s.text.en)}</div>`).join('')}</div>
+      <span class="muted">In the app: done steps in a strip, three pictures to pick the next one.</span></div>`;
+  } else {
+    const ayah = m.type === 'ayah' ? `<div class="ayah ar">${esc(m.textAr)}</div>` : '';
+    $('#preview').innerHTML = `<div class="col"><div class="pcard">${imgTag(m.image)}</div>${ayah}${check}</div>`;
+  }
+  const lines = spokenLines(m).filter((l) => l.text?.trim());
+  const rec = m.type === 'ayah' && m.audio ? `<div class="line"><button class="play" data-audio="${esc(m.audio)}">▶</button><div class="tx">Recitation · ${esc(m.audio)}</div></div>` : '';
+  $('#lines').innerHTML = rec + lines.map((l, i) => {
+    const has = S.assets.includes(l.file);
+    return `<div class="line"><button class="play" data-say="${i}">▶</button><div class="tx ${l.lang === 'ar' ? 'ar' : ''}">${esc(l.text)}</div>
+      <small class="muted">${esc(l.label)}</small><span class="tag ${has ? 'clip' : 'tts'}">${has ? 'recorded' : 'test voice'}</span></div>`;
+  }).join('') + (lines.length ? '<button class="btn small" data-sayall style="align-self:flex-start">▶ Play in order</button>' : '');
+}
+
+// ---------- voice ----------
+let audio = null;
+function stopVoice() {
+  audio?.pause();
+  speechSynthesis.cancel();
+}
+function sayLine(l) {
+  return new Promise((resolve) => {
+    stopVoice();
+    if (S.assets.includes(l.file)) {
+      audio = new Audio(`/asset/${encodeURIComponent(l.file)}`);
+      audio.onended = resolve;
+      audio.onerror = resolve;
+      audio.play().catch(resolve);
+    } else {
+      const u = new SpeechSynthesisUtterance(l.text);
+      u.lang = l.lang === 'ar' ? 'ar-SA' : 'en-US';
+      u.onend = resolve;
+      u.onerror = resolve;
+      speechSynthesis.speak(u);
+    }
+  });
+}
+
+// ---------- editing ----------
+function setPath(obj, path, value) {
+  const keys = path.split('.');
+  let o = obj;
+  keys.slice(0, -1).forEach((k) => (o = o[k] ??= {}));
+  o[keys.at(-1)] = value;
+}
+
+/** A signed-off moment edited in anything but its notes goes back to draft: the review covered the old text. */
+function touchMoment(m, path) {
+  if (path === 'notes' || m.draft) return;
+  m.draft = true;
+  m.reviewedBy = '';
+  m.reviewedOn = '';
+  toast(`${m.id} changed after sign-off: back to draft, it needs a new review.`);
+  $('#editor').innerHTML = editorHtml();
+}
+
+function editMoment(fn, rerender = true) {
+  fn(current());
+  markDirty('doc');
+  if (rerender) render();
+  else renderMomentLive();
+}
+
+async function upload(path, accept) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    const base = file.name.slice(0, -(ext.length + 1)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
+    const name = prompt('Save as (in src/content/moments/assets/)', `${base}.${ext}`);
+    if (!name) return;
+    const data = await new Promise((res) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.readAsDataURL(file);
+    });
+    try {
+      const out = await api('/api/upload', { name, data });
+      S.assets = out.assets;
+      editMoment((m) => {
+        setPath(m, path, name);
+        touchMoment(m, path);
+      });
+      toast(`Uploaded ${name}`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  input.click();
+}
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'trydate') {
+    tryDate = el.value === S.today ? null : el.value;
+    return render();
+  }
+  if (el.dataset.ov) {
+    const [id, i, k] = el.dataset.ov.split(':');
+    cfg.themes.dates[id][Number(i)][k] = el.value;
+    markDirty('cfg');
+    return;
+  }
+  if (el.id === 'm-every' || el.id === 'm-max') {
+    cfg.moments[el.id === 'm-every' ? 'every' : 'maxPerJourney'] = Number(el.value);
+    return markDirty('cfg');
+  }
+  if (el.dataset.bind && tab === 'moments') {
+    const path = el.dataset.bind;
+    const value = el.type === 'number' ? Number(el.value) : el.value;
+    editMoment((m) => {
+      setPath(m, path, value);
+      touchMoment(m, path);
+    }, false);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  const c = cfg.catalogue;
+  const toggle = (list, id, on) => (on ? [...new Set([...list, id])] : list.filter((x) => x !== id));
+  if (el.dataset.show) c.hidden = toggle(c.hidden, el.dataset.show, !el.checked);
+  else if (el.dataset.enable) c.enabled = toggle(c.enabled, el.dataset.enable, el.checked);
+  else if (el.id === 'm-enabled') cfg.moments.enabled = el.checked;
+  else if (el.id === 'm-nolimit') {
+    cfg.moments.maxPerJourney = el.checked ? null : 5;
+    markDirty('cfg');
+    return render();
+  }
+  else if (el.dataset.mtype) cfg.moments.types = MOMENT_TYPES.filter((t) => (t === el.dataset.mtype ? el.checked : cfg.moments.types.includes(t)));
+  else if (el.id === 'ed-id') {
+    const next = el.value.trim();
+    if (doc.moments.some((m) => m.id === next && m !== current())) {
+      toast(`"${next}" is taken`, true);
+      el.value = selected;
+      return;
+    }
+    editMoment((m) => (m.id = next));
+    selected = next;
+    return render();
+  } else if (el.dataset.ov && el.dataset.ov.endsWith(':end')) return render();
+  else return;
+  markDirty('cfg');
+  render();
+});
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.tab) {
+    tab = d.tab;
+    localStorage.setItem('cs:tab', tab);
+    return render();
+  }
+  if ('force' in d) {
+    cfg.themes.force = d.force === '' ? null : d.force;
+    markDirty('cfg');
+    return render();
+  }
+  if (el.id === 'trytoday') {
+    tryDate = null;
+    return render();
+  }
+  if (d.addov) {
+    const [id, start, end] = d.addov.split(':');
+    cfg.themes.dates[id] = [...(cfg.themes.dates[id] ?? []), { start, end }];
+    markDirty('cfg');
+    return render();
+  }
+  if (d.unov) {
+    const [id, i] = d.unov.split(':');
+    cfg.themes.dates[id].splice(Number(i), 1);
+    if (!cfg.themes.dates[id].length) delete cfg.themes.dates[id];
+    markDirty('cfg');
+    return render();
+  }
+  if (d.move) {
+    const [i, dir] = d.move.split(':').map(Number);
+    const ids = orderedGames(S.games, cfg.catalogue).map((g) => g.id);
+    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+    cfg.catalogue.order = ids;
+    markDirty('cfg');
+    return render();
+  }
+  if (el.id === 'resetorder') {
+    cfg.catalogue.order = [];
+    markDirty('cfg');
+    return render();
+  }
+  if (d.pick) {
+    selected = d.pick;
+    stopVoice();
+    return render();
+  }
+  if (d.new) {
+    const m = blankMoment(d.new, freeId(d.new, doc.moments));
+    doc.moments.push(m);
+    selected = m.id;
+    markDirty('doc');
+    return render();
+  }
+  if (el.id === 'ed-del') {
+    if (!confirm(`Delete ${selected}? (Nothing is written until you save.)`)) return;
+    doc.moments = doc.moments.filter((m) => m.id !== selected);
+    selected = doc.moments[0]?.id ?? null;
+    markDirty('doc');
+    return render();
+  }
+  if (d.upload) return upload(d.upload, d.accept);
+  if ('stepadd' in d) return editMoment((m) => { m.steps.push(blankStep()); touchMoment(m, 'steps'); });
+  if (d.stepdel) return editMoment((m) => { m.steps.splice(Number(d.stepdel), 1); touchMoment(m, 'steps'); });
+  if (d.stepmove) {
+    const [i, dir] = d.stepmove.split(':').map(Number);
+    return editMoment((m) => { [m.steps[i], m.steps[i + dir]] = [m.steps[i + dir], m.steps[i]]; touchMoment(m, 'steps'); });
+  }
+  if (el.id === 'rv-sign') {
+    const by = $('#rv-by').value.trim();
+    const on = $('#rv-on').value;
+    if (!by || !on) return toast('Add the reviewer’s name and the date', true);
+    localStorage.setItem('cs:reviewer', by);
+    return editMoment((m) => Object.assign(m, { draft: false, reviewedBy: by, reviewedOn: on }));
+  }
+  if (el.id === 'rv-undo') return editMoment((m) => Object.assign(m, { draft: true, reviewedBy: '', reviewedOn: '' }));
+  if (d.audio) {
+    stopVoice();
+    audio = new Audio(`/asset/${encodeURIComponent(d.audio)}`);
+    return audio.play().catch(() => toast('Could not play that file', true));
+  }
+  if (d.say) return sayLine(spokenLines(current()).filter((l) => l.text?.trim())[Number(d.say)]);
+  if ('sayall' in d) {
+    for (const l of spokenLines(current()).filter((x) => x.text?.trim())) await sayLine(l);
+    return;
+  }
+  if (el.id === 'save') return save();
+  if (el.id === 'discard') {
+    if (confirm('Throw away the unsaved changes?')) load();
+    return;
+  }
+  if (el.id === 'reload') {
+    if (dirty.cfg || dirty.doc) {
+      if (!confirm('Reload and lose the unsaved changes?')) return;
+    }
+    return load().then(() => toast('Reloaded from disk'));
+  }
+  if (el.id === 'check') return runChecks();
+});
+
+async function save() {
+  try {
+    if (dirty.cfg) {
+      const out = await api('/api/config', { config: cfg, baseHash: S.configHash });
+      S.config = out.config;
+      S.configHash = out.configHash;
+      cfg = clone(out.config);
+      dirty.cfg = false;
+    }
+    if (dirty.doc) {
+      const out = await api('/api/moments', { moments: doc, baseHash: S.momentsHash });
+      S.momentsHash = out.momentsHash;
+      S.moments = clone(doc);
+      dirty.doc = false;
+    }
+    toast('Saved. A running dev app reloads by itself (else press r in Metro).');
+    render();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function runChecks() {
+  try {
+    S.check = await api('/api/check', {});
+  } catch (e) {
+    return toast(e.message, true);
+  }
+  render();
+  while (S.check.running) {
+    await new Promise((r) => setTimeout(r, 1500));
+    S.check = await api('/api/check');
+  }
+  render();
+  toast(S.check.ok ? 'Checks passed' : 'Checks failed: see the panel at the bottom', !S.check.ok);
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (dirty.cfg || dirty.doc) e.preventDefault();
+});
+
+load().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

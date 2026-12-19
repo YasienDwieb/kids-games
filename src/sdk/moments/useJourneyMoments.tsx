@@ -18,7 +18,7 @@ export function journeyMoments(
   config: MomentsConfig,
   parentAllows: boolean,
 ): JourneyMoments | null {
-  if (!config.enabled || !parentAllows || config.maxPerJourney <= 0) return null;
+  if (!config.enabled || !parentAllows || config.maxPerJourney === 0) return null;
   const units = momentUnits(moments, config.types);
   if (units.length === 0) return null;
   const adapter: FlowAdapter = {
@@ -29,7 +29,7 @@ export function journeyMoments(
       return { key: `moment:${unitId(data)}`, render: (onComplete) => <MomentUnit data={data} onComplete={onComplete} /> };
     },
   };
-  return { adapter, every: config.every, max: config.maxPerJourney };
+  return { adapter, every: config.every, max: config.maxPerJourney ?? Infinity };
 }
 
 /** The journey's moments, or null when off (content config, the parent's switch, or no content). */

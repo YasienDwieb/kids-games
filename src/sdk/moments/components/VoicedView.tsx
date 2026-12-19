@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSpeech } from '@/sdk/speech/useSpeech';
 import type { DuaMoment, HadithMoment } from '../types';
 import { MomentFrame } from './MomentFrame';
-
-/** Rough time to say `text`, so the check button waits for the voice. */
-export function speakingMs(text: string): number {
-  return Math.max(1500, text.length * 80);
-}
+import { useMomentVoice } from './useMomentVoice';
 
 /**
- * A hadith or dua: the illustration and the line voiced in the UI language;
- * a dua then says its Arabic. The check button appears once the voice is done.
+ * A hadith or dua: the illustration and the line said in the UI language
+ * (its recording); a dua then says its Arabic. The check button appears once
+ * the voice is done.
  */
 export function VoicedView({
   moment,
@@ -23,22 +19,24 @@ export function VoicedView({
   size: number;
 }) {
   const { t } = useTranslation();
-  const { speak } = useSpeech();
+  const { say } = useMomentVoice();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const line = t(`moments:${moment.textKey}`);
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    void speak(line);
-    let wait = speakingMs(line);
-    if (moment.type === 'dua') {
-      const ar = moment.textAr;
-      timers.push(setTimeout(() => void speak(ar, { language: 'ar' }), wait));
-      wait += speakingMs(ar);
-    }
-    timers.push(setTimeout(() => setReady(true), wait));
-    return () => timers.forEach(clearTimeout);
-  }, [moment, speak, t]);
+    let cancelled = false;
+    void (async () => {
+      await say({ text: t(`moments:${moment.textKey}`), voice: moment.voice });
+      if (cancelled) return;
+      if (moment.type === 'dua') {
+        await say({ text: moment.textAr, voice: { ar: moment.voiceAr }, language: 'ar' });
+        if (cancelled) return;
+      }
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [moment, say, t]);
 
   return <MomentFrame image={moment.image} ready={ready} onDone={onDone} size={size} />;
 }

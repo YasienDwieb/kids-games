@@ -11,9 +11,9 @@ const games = (n: number): SeqStep[] => Array.from({ length: n }, (_, i) => ({ g
 const momentPositions = (seq: SeqStep[]) => seq.flatMap((s, i) => (s.gameId === MOMENTS_ID ? [i + 1] : []));
 
 const reviewed = { reviewedBy: 'Sheikh Test', reviewedOn: '2027-01-10', image: 1 };
-const step = (n: number) => ({ image: n, phraseKey: `s${n}` });
-const hadith: Moment = { ...reviewed, id: 'h1', type: 'hadith', textKey: 'h1', source: { book: 'Bukhari', number: '1', grade: 'sahih' } };
-const dua: Moment = { ...reviewed, id: 'd1', type: 'dua', textKey: 'd1', textAr: 'دعاء', source: { book: 'Muslim', number: '2' } };
+const step = (n: number) => ({ image: n, phraseKey: `s${n}`, voice: {} });
+const hadith: Moment = { ...reviewed, id: 'h1', type: 'hadith', textKey: 'h1', voice: {}, source: { book: 'Bukhari', number: '1', grade: 'sahih' } };
+const dua: Moment = { ...reviewed, id: 'd1', type: 'dua', textKey: 'd1', voice: {}, textAr: 'دعاء', source: { book: 'Muslim', number: '2' } };
 const ayah: Moment = {
   ...reviewed, id: 'a1', type: 'ayah', surah: 112, ayahs: [1, 4], textAr: 'قل', meaningKey: 'a1', audio: 2,
   recitation: { reciter: 'R', origin: 'O', permission: 'licence' },
@@ -121,6 +121,7 @@ describe('journeyMoments', () => {
     expect(journeyMoments([hadith], on, false)).toBeNull();
     expect(journeyMoments([], on, true)).toBeNull();
     expect(journeyMoments([hadith], { ...on, maxPerJourney: 0 }, true)).toBeNull();
+    expect(journeyMoments([hadith], { ...on, maxPerJourney: null }, true)?.max).toBe(Infinity);
   });
 
   // protects=the adapter covers every unit and rotates with the session seed; fails_when=count is wrong or the seed doesn't change which moment comes first; no_claim=does not render the units

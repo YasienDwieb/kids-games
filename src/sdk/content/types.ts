@@ -34,8 +34,8 @@ export type MomentsConfig = {
   enabled: boolean;
   /** Insert a moment after every Nth game unit. Min 2. */
   every: number;
-  /** 0..5 */
-  maxPerJourney: number;
+  /** 0..20, or null for no limit (still at most one per moment written; a journey never repeats one). */
+  maxPerJourney: number | null;
   types: MomentType[];
 };
 
