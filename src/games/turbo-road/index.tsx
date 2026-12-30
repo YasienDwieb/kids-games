@@ -38,7 +38,11 @@ import { useRaceGame, type RaceResult } from './hooks/useRaceGame';
 import { generateLevel } from './utils/levels';
 import { CARS, FINISH_CELEBRATION_MS, PLACE_MEDAL, THEMES } from './constants';
 import { drivePhrase } from './phrase';
+import { NextDrive } from './next/NextDrive';
 import type { CarDef, CarId, LevelData, RoadTheme } from './types';
+
+/** The wide-road redesign, still in progress: `EXPO_PUBLIC_TURBO_NEXT=1 npx expo start`. */
+const WIDE_ROAD = process.env.EXPO_PUBLIC_TURBO_NEXT === '1';
 
 type ViewName = 'trip' | 'drive' | 'cars';
 
@@ -220,16 +224,27 @@ export default function TurboRoadGame() {
   if (view === 'drive') {
     return (
       <View style={styles.canvas}>
-        <Drive
-          key={`${level}-${attempt}`}
-          level={data}
-          levelNumber={level}
-          theme={theme}
-          playerEmoji={car.emoji}
-          car={pacedCar}
-          onFinish={handleFinish}
-          onExit={handleExitDrive}
-        />
+        {WIDE_ROAD ? (
+          <NextDrive
+            key={`${level}-${attempt}`}
+            levelNumber={level}
+            theme={theme}
+            car={pacedCar}
+            onFinish={handleFinish}
+            onExit={handleExitDrive}
+          />
+        ) : (
+          <Drive
+            key={`${level}-${attempt}`}
+            level={data}
+            levelNumber={level}
+            theme={theme}
+            playerEmoji={car.emoji}
+            car={pacedCar}
+            onFinish={handleFinish}
+            onExit={handleExitDrive}
+          />
+        )}
         {finishPlace ? (
           <View style={styles.podium} pointerEvents="none" accessible accessibilityLabel={t(`turbo-road:place.p${finishPlace}`)}>
             <EmojiImage emoji={PLACE_MEDAL[finishPlace]} size={120} />

@@ -4,8 +4,9 @@
  * next and a trophy at the end. One big button drives; the car button picks a
  * car. The road runs in reading direction.
  */
-import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Fragment, useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ACCENTS,
   COLORS,
@@ -17,17 +18,23 @@ import {
   SHADOWS,
   SPACING,
   Star,
-  TOUCH_TARGET,
   pulse,
   useLoop,
   useTranslation,
 } from '@/sdk';
 import { THEME_ORDER, THEMES } from '../constants';
 import type { CarDef } from '../types';
+import { CAR_PICTURE_RATIO, CarPicture, underWheels } from './CarPicture';
 
-const STOP = 76;
-/** A road dash between stops, with its margins. */
-const DASH_SPAN = 42;
+/** The gap between stops, as a share of a stop. */
+const GAP = 0.5;
+/** Five stops and four gaps, with the next stop a little bigger. */
+const ROAD_STOPS = 5 + 4 * GAP + 0.15;
+
+/** The biggest stop that leaves room for the car above it and the button below. */
+export function stopSize(width: number, height: number): number {
+  return Math.round(Math.max(40, Math.min((width - 2 * SPACING.xl) / ROAD_STOPS, height * 0.25, 130)));
+}
 
 type TripScreenProps = {
   /** The level about to be driven (1-based). */
@@ -50,62 +57,81 @@ export function TripScreen({ level, car, onDrive, onCars }: TripScreenProps) {
     Animated.spring(hop, { toValue: 1, friction: 4, tension: 70, useNativeDriver: true }).start();
   }, [hop, here]);
 
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const stop = stopSize(window.width - insets.left - insets.right, window.height - insets.top - insets.bottom);
+  const art = stop * 0.55;
+  const circle = (scale = 1) => ({ width: stop * scale, height: stop * scale, borderRadius: (stop * scale) / 2 });
+  const carWidth = stop * 1.05;
+  const carHeight = carWidth * CAR_PICTURE_RATIO;
+
+  const gap = (done: boolean) => (
+    <View style={[styles.gap, { width: stop * GAP }]}>
+      {[0, 1].map((k) => (
+        <View key={k} style={[styles.dash, { width: stop * 0.14 }, done ? styles.dashDone : null]} />
+      ))}
+    </View>
+  );
+
   return (
     <View style={styles.root}>
-      <View style={styles.top}>
-        <Pressable
-          onPress={onCars}
-          accessibilityRole="button"
-          accessibilityLabel={t('turbo-road:a11y.cars')}
-          hitSlop={8}
-          style={({ pressed }) => [styles.carButton, pressed ? styles.pressed : SHADOWS.sm]}
-        >
-          <EmojiImage emoji={car.emoji} size={40} />
-        </Pressable>
-      </View>
+      <Pressable
+        onPress={onCars}
+        accessibilityRole="button"
+        accessibilityLabel={t('turbo-road:a11y.cars')}
+        hitSlop={8}
+        style={({ pressed }) => [styles.carButton, pressed ? styles.pressed : SHADOWS.sm]}
+      >
+        <CarPicture car={car.id} width={72} />
+      </Pressable>
 
-      <View style={styles.road}>
+      <View style={[styles.road, { marginTop: carHeight }]}>
+        <View style={[styles.asphalt, { height: stop * 0.3, start: stop / 2, end: stop / 2 }]} />
         {THEME_ORDER.map((id, i) => {
           const theme = THEMES[id];
           const done = i < here;
+          const next = i === here;
           return (
-            <View key={id} style={styles.leg} accessible accessibilityLabel={t(`turbo-road:themes.${id}`)}>
-              {i > 0 ? <View style={[styles.dash, done || i === here ? styles.dashDone : null]} /> : null}
-              <View style={[styles.stop, { backgroundColor: theme.sky }, i === here ? styles.stopHere : null]}>
-                <EmojiImage emoji={theme.chipEmoji} size={40} />
+            <Fragment key={id}>
+              {i > 0 ? gap(done || next) : null}
+              <View
+                accessible
+                accessibilityLabel={t(`turbo-road:themes.${id}`)}
+                style={[styles.stop, circle(next ? 1.15 : 1), { backgroundColor: theme.sky }, next ? styles.stopHere : null]}
+              >
+                <EmojiImage emoji={theme.chipEmoji} size={art} />
                 {done ? (
                   <View style={styles.doneBadge}>
-                    <Star size={20} />
+                    <Star size={stop * 0.3} />
                   </View>
                 ) : null}
+                {next ? (
+                  <Animated.View
+                    style={[
+                      styles.car,
+                      // Wheels on the rim of the stop.
+                      {
+                        width: carWidth,
+                        top: underWheels(car.id, carWidth) - carHeight + stop * 0.02,
+                        opacity: hop,
+                        transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [-30, 0] }) }],
+                      },
+                    ]}
+                  >
+                    <CarPicture car={car.id} width={carWidth} />
+                  </Animated.View>
+                ) : null}
               </View>
-              {i === here ? (
-                <Animated.View
-                  style={[
-                    styles.car,
-                    // The stop sits after the road leading to it (none before the first).
-                    { start: (i > 0 ? DASH_SPAN : 0) + STOP / 2 - 22 },
-                    {
-                      opacity: hop,
-                      transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [-30, 0] }) }],
-                    },
-                  ]}
-                >
-                  <EmojiImage emoji={car.emoji} size={44} />
-                </Animated.View>
-              ) : null}
-            </View>
+            </Fragment>
           );
         })}
-        <View style={styles.leg}>
-          <View style={styles.dash} />
-          <View style={[styles.stop, styles.finish]}>
-            <EmojiImage emoji="🏆" size={40} />
-          </View>
+        {gap(false)}
+        <View style={[styles.stop, circle(), styles.finish]}>
+          <EmojiImage emoji="🏆" size={art} />
           {tours > 0 ? (
             <View style={styles.trophies} accessible accessibilityLabel={`🏆 ${tours}`}>
               {Array.from({ length: Math.min(tours, 5) }, (_, i) => (
-                <EmojiImage key={i} emoji="🏆" size={16} />
+                <EmojiImage key={i} emoji="🏆" size={18} />
               ))}
             </View>
           ) : null}
@@ -124,36 +150,43 @@ export function TripScreen({ level, car, onDrive, onCars }: TripScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingBottom: SPACING.md },
-  top: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: SPACING.md, minHeight: TOUCH_TARGET.recommended },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingVertical: SPACING.sm },
+  // Level with the floating back button, on the other side.
   carButton: {
-    width: TOUCH_TARGET.recommended,
-    height: TOUCH_TARGET.recommended,
-    borderRadius: TOUCH_TARGET.recommended / 2,
+    position: 'absolute',
+    top: SPACING.xs,
+    end: SPACING.md,
+    width: 96,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.surface,
-    borderWidth: OUTLINE.base,
+    borderWidth: OUTLINE.thin,
     borderColor: OUTLINE.color,
   },
   pressed: { transform: [{ translateX: 2 }, { translateY: 2 }] },
   road: { flexDirection: 'row', alignItems: 'center' },
-  leg: { flexDirection: 'row', alignItems: 'center' },
-  dash: { width: 34, height: 8, borderRadius: 4, backgroundColor: COLORS.inkFaint, marginHorizontal: 4 },
-  dashDone: { backgroundColor: POP.zap, borderWidth: OUTLINE.thin, borderColor: OUTLINE.color },
+  asphalt: {
+    position: 'absolute',
+    alignSelf: 'center',
+    backgroundColor: COLORS.inkSoft,
+    borderWidth: OUTLINE.thin,
+    borderColor: OUTLINE.color,
+  },
+  gap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' },
+  dash: { height: 6, borderRadius: 3, backgroundColor: COLORS.inkFaint },
+  dashDone: { backgroundColor: POP.zap },
   stop: {
-    width: STOP,
-    height: STOP,
-    borderRadius: STOP / 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: OUTLINE.base,
     borderColor: OUTLINE.color,
   },
-  stopHere: { borderWidth: OUTLINE.thick, transform: [{ scale: 1.12 }] },
+  stopHere: { borderWidth: OUTLINE.thick },
   finish: { backgroundColor: POP.zap },
-  doneBadge: { position: 'absolute', top: -10, end: -8 },
-  car: { position: 'absolute', top: -44 },
-  trophies: { position: 'absolute', bottom: -24, start: 42, flexDirection: 'row' },
+  doneBadge: { position: 'absolute', top: -8, end: -6 },
+  car: { position: 'absolute', alignSelf: 'center' },
+  trophies: { position: 'absolute', bottom: -26, alignSelf: 'center', flexDirection: 'row' },
   drive: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xl },
 });

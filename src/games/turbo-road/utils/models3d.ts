@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { Box3, Vector3, type Object3D } from 'three';
+import { Box3, Mesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CarId, ThemeId } from '../types';
 
@@ -121,6 +121,45 @@ export function preloadModels(names: readonly ModelName[]): void {
   names.forEach((n) => void load(n));
 }
 
+/** A size-normalised copy of a loaded model, standing on y = 0 and centred on x/z. */
+function normalised(scene: Object3D, size: number, fit: 'length' | 'height'): Object3D {
+  const copy = scene.clone(true);
+  const box = new Box3().setFromObject(copy);
+  const dims = box.getSize(new Vector3());
+  const s = size / Math.max(fit === 'height' ? dims.y : Math.max(dims.x, dims.z), 1e-6);
+  copy.scale.setScalar(s);
+  const centre = box.getCenter(new Vector3());
+  copy.position.set(-centre.x * s, -box.min.y * s, -centre.z * s);
+  return copy;
+}
+
+/**
+ * The same copy as `useModel`, for scenes built outside React. The nature
+ * models are exported as metal, which renders almost black without an
+ * environment map; here they get matte copies of their materials.
+ */
+export async function cloneModel(name: ModelName, size: number, fit: 'length' | 'height'): Promise<Object3D> {
+  const copy = normalised(await load(name), size, fit);
+  copy.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.userData.cached = true;
+    o.material = matte(o.material as MeshStandardMaterial);
+  });
+  return copy;
+}
+
+const mattes = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+function matte(m: MeshStandardMaterial): MeshStandardMaterial {
+  if (!m.metalness) return m;
+  let copy = mattes.get(m);
+  if (!copy) {
+    copy = m.clone();
+    copy.metalness = 0;
+    mattes.set(m, copy);
+  }
+  return copy;
+}
+
 /**
  * A fresh, size-normalised copy of a model, or null while it loads. `size` is
  * in metres: the longest horizontal side (`fit: 'length'`, for vehicles and
@@ -137,14 +176,7 @@ export function useModel(
     load(name)
       .then((scene) => {
         if (!alive) return;
-        const copy = scene.clone(true);
-        const box = new Box3().setFromObject(copy);
-        const dims = box.getSize(new Vector3());
-        const s = size / Math.max(fit === 'height' ? dims.y : Math.max(dims.x, dims.z), 1e-6);
-        copy.scale.setScalar(s);
-        const centre = box.getCenter(new Vector3());
-        copy.position.set(-centre.x * s, -box.min.y * s, -centre.z * s);
-        setObj(copy);
+        setObj(normalised(scene, size, fit));
       })
       .catch(() => {}); // no model → the caller's primitive fallback stays
     return () => {

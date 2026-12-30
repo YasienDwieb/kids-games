@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Turbo Road car pictures</title>
+<style>body{margin:0;background:#fff6e0;font:14px sans-serif} #log{padding:8px;white-space:pre} img{width:180px;margin:6px;background:#fff}</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/p/node_modules/three/build/three.module.js",
+  "three/addons/": "/p/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="log"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Keep in step with CAR_MODEL in src/games/turbo-road/utils/models3d.ts.
+const CARS = { turbo: 'race', zippy: 'hatchback-sports', buggy: 'suv', taxi: 'taxi', patrol: 'police', truck: 'truck', tractor: 'tractor', moto: 'race-future' };
+const RENDER = 1024, W = 288, H = 192, PAD = 4;
+const log = (m) => (document.getElementById('log').textContent += m + '\n');
+
+// Flat colour and lights close to the game's own 3D road.
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.setPixelRatio(1);
+renderer.setSize(RENDER, RENDER);
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8dcc8, 1.9));
+const key = new THREE.DirectionalLight(0xffffff, 1.8);
+key.position.set(2, 4, 4);
+scene.add(key);
+const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
+
+async function renderCar(id) {
+  const buf = await (await fetch(`/p/src/games/turbo-road/assets/models/${CARS[id]}.glb`)).arrayBuffer();
+  const car = (await new GLTFLoader().parseAsync(buf, '')).scene;
+  car.traverse((o) => { if (o.isMesh) o.material.metalness = 0; });
+  const box = new THREE.Box3().setFromObject(car);
+  const dims = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  const s = 1 / Math.max(dims.x, dims.y, dims.z);
+  car.scale.setScalar(s);
+  car.position.set(-c.x * s, -c.y * s, -c.z * s);
+  const pivot = new THREE.Group();
+  pivot.add(car);
+  pivot.rotation.y = Math.PI * 0.36; // nose to the right, turned a little to the viewer
+  scene.add(pivot);
+  camera.position.set(0, 1.1, 3.6);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  scene.remove(pivot);
+
+  // Crop to the car, then centre it in a frame every car shares.
+  const full = document.createElement('canvas');
+  full.width = full.height = RENDER;
+  const fx = full.getContext('2d');
+  fx.drawImage(renderer.domElement, 0, 0);
+  const a = fx.getImageData(0, 0, RENDER, RENDER).data;
+  let x0 = RENDER, y0 = RENDER, x1 = 0, y1 = 0;
+  for (let y = 0; y < RENDER; y++) for (let x = 0; x < RENDER; x++) if (a[(y * RENDER + x) * 4 + 3] > 8) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const k = Math.min((W - PAD * 2) / w, (H - PAD * 2) / h);
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const cx = out.getContext('2d');
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(full, x0, y0, w, h, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
+  const blob = await new Promise((r) => out.toBlob(r, 'image/webp', 0.92));
+  const res = await fetch(`/save?name=${id}`, { method: 'POST', body: blob });
+  log(`${id}: ${res.ok ? 'saved' : 'FAILED'} ${Math.round(w * k)}x${Math.round(h * k)} (${Math.round(blob.size / 1024)} KB)`);
+  const img = document.createElement('img');
+  img.src = URL.createObjectURL(blob);
+  document.body.appendChild(img);
+}
+
+window.renderAll = async (only) => {
+  for (const id of only ?? Object.keys(CARS)) await renderCar(id);
+  return document.getElementById('log').textContent;
+};
+log('ready');
+</script>
+</body>
+</html>
