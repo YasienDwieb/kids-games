@@ -15,13 +15,14 @@ export const PICKUP_REACH_X = 1.7;
 export const PICKUP_REACH_S = 2;
 
 /* Speed grows only slightly with the level; new situations bring difficulty. */
-export const BASE_SPEED = 14;
-export const SPEED_PER_LEVEL = 0.3;
-export const MAX_SPEED = 20;
+/* Kept low enough that a letter is on screen for about 3 seconds. */
+export const BASE_SPEED = 11;
+export const SPEED_PER_LEVEL = 0.15;
+export const MAX_SPEED = 14;
 /** Clean drive time. Grows once the road has bends and hills to fill it. */
 export const DRIVE_SECONDS = 50;
 
-export const BOOST_FACTOR = 1.45;
+export const BOOST_FACTOR = 1.3;
 export const BOOST_MS = 1800;
 /** Cones are light: they tip over. */
 export const KNOCK_FACTOR = 0.9;

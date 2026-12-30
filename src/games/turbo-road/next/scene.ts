@@ -3,10 +3,12 @@
    and the same scene can be opened outside the app.
 
    The road surface, stripes and kerbs are one mesh; roadside props are a small
-   pool where each row recycles to the horizon on its own, so a prop never
-   changes into another one while it is on screen. */
+   pool where each row recycles past the edge on its own, so a prop never
+   changes into another one while it is on screen.
+
+   Forward is -z. Seen from the +x side that runs left to right, from the -x
+   side right to left, so Arabic only moves the camera (`near`). */
 import {
-  BackSide,
   BoxGeometry,
   BufferGeometry,
   CircleGeometry,
@@ -15,13 +17,11 @@ import {
   CylinderGeometry,
   DirectionalLight,
   Float32BufferAttribute,
-  Fog,
   Group,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  SphereGeometry,
   TorusGeometry,
   type Material,
   type Object3D,
@@ -30,7 +30,7 @@ import {
 } from 'three';
 import { ACCENTS, COLORS } from '@/sdk';
 import type { RoadTheme } from '../types';
-import { CAMERA_FOLLOW, FOV, LOOK, type Framing } from './camera';
+import { FOV, LOOK_UP, type Framing } from './camera';
 import { CAR_LEN, ROAD_HALF } from './constants';
 import type { DriveWorld, Track } from './types';
 
@@ -45,11 +45,11 @@ export type SceneModels = {
 /** Resolves with a fresh, size-normalised copy standing on y = 0. */
 export type LoadModel = (name: string, size: number, fit: 'length' | 'height') => Promise<Object3D>;
 
-const AHEAD = 78;
-const BEHIND = 14;
+const AHEAD = 56;
+const BEHIND = 18;
 /** The painted surface repeats every this many metres. */
 const PATTERN = 8;
-const ROW_GAP = 9;
+const ROW_GAP = 13;
 const ROWS = Math.ceil((AHEAD + BEHIND) / ROW_GAP);
 const FLY_MS = 900;
 const SPARKS = 10;
@@ -75,10 +75,11 @@ function quads(list: readonly Quad[]): BufferGeometry {
 
 function surface(theme: RoadTheme): BufferGeometry {
   const list: Quad[] = [];
-  const grass = mix(theme.ground, theme.groundPatch, 0.45);
-  const grassAlt = mix(theme.ground, theme.groundPatch, 0.6);
+  const grass = mix(theme.ground, theme.groundPatch, 0.5);
+  const grassAlt = mix(theme.ground, theme.groundPatch, 0.55);
   const road = mix(theme.road, '#FFFFFF', 0.12);
-  const roadAlt = mix(theme.road, '#FFFFFF', 0.17);
+  // Only just different: strong stripes sliding past are tiring to look at.
+  const roadAlt = mix(theme.road, '#FFFFFF', 0.135);
   const white = new Color(theme.dash);
   const red = new Color(ACCENTS.coral.base);
   const half = PATTERN / 2;
@@ -100,72 +101,25 @@ function surface(theme: RoadTheme): BufferGeometry {
   return quads(list);
 }
 
-const fogless = (color: Color | string) => new MeshBasicMaterial({ color, fog: false });
-
-function backdrop(theme: RoadTheme): { root: Group; clouds: Group } {
-  const root = new Group();
-  const sky = new SphereGeometry(140, 32, 16);
-  const top = mix(theme.sky, ACCENTS.blue.base, 0.75);
-  const horizon = new Color(theme.sky);
-  const pos = sky.getAttribute('position');
-  const colors: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const c = horizon.clone().lerp(top, Math.pow(Math.max(0, pos.getY(i) / 140), 0.6));
-    colors.push(c.r, c.g, c.b);
-  }
-  sky.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  root.add(new Mesh(sky, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false })));
-
-  const dome = new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-  const near = fogless(mix(theme.groundPatch, theme.sky, 0.45));
-  const far = fogless(mix(theme.groundPatch, theme.sky, 0.7));
-  for (let i = 0; i < 11; i++) {
-    const x = (i - 5) * 22;
-    const back = new Mesh(dome, far);
-    back.position.set(x + 11, -0.5, -118);
-    back.scale.set(26, 12 + (i % 3) * 4, 10);
-    const front = new Mesh(dome, near);
-    front.position.set(x, -0.5, -100);
-    front.scale.set(20, 7 + ((i + 1) % 3) * 3, 8);
-    root.add(back, front);
-  }
-  const clouds = new Group();
-  const puff = fogless(COLORS.surface);
-  for (let i = 0; i < 5; i++) {
-    const cloud = new Group();
-    cloud.position.set(0, 24 + (i % 3) * 5, -90 - (i % 2) * 15);
-    for (const [x, y, r] of [[0, 0, 5], [4.5, -0.8, 3.6], [-4.5, -1, 3.4], [1.8, 2, 3.4]]) {
-      const m = new Mesh(dome, puff);
-      m.position.set(x, y, 0);
-      m.scale.set(r * 1.3, r, r * 0.6);
-      cloud.add(m);
-    }
-    clouds.add(cloud);
-  }
-  root.add(clouds);
-  return { root, clouds };
-}
-
 export type RoadScene = {
   root: Group;
-  /** Attach the sky colour and fog to the renderer's scene. */
+  /** Attach the background colour to the renderer's scene. */
   dress: (scene: Scene) => void;
   update: (w: DriveWorld, dt: number, camera: PerspectiveCamera, framing: Framing) => void;
   dispose: () => void;
 };
 
-export function createRoadScene(track: Track, theme: RoadTheme, models: SceneModels, load: LoadModel): RoadScene {
+export function createRoadScene(track: Track, theme: RoadTheme, models: SceneModels, load: LoadModel, near: 1 | -1, letters: readonly (readonly number[])[] = []): RoadScene {
   const root = new Group();
   let alive = true;
   const lambert = (color: Color | string) => new MeshLambertMaterial({ color });
 
   root.add(new HemisphereLight(COLORS.surface, theme.groundPatch, 1.7));
   const sun = new DirectionalLight('#FFFFFF', 1.6);
-  sun.position.set(6, 12, 8);
+  sun.position.set(6 * near, 12, 8);
   root.add(sun);
-  const { root: far, clouds } = backdrop(theme);
   const ground = new Mesh(surface(theme), new MeshBasicMaterial({ vertexColors: true }));
-  root.add(far, ground);
+  root.add(ground);
 
   /** A holder that shows `stand-in` until the model arrives. */
   const model = (name: string, size: number, fit: 'length' | 'height', rotationY: number, standIn?: Object3D): Group => {
@@ -239,9 +193,32 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
   const arrowGeo = quads([]);
   arrowGeo.setAttribute('position', new Float32BufferAttribute([-0.9, 0, 0.5, 0.9, 0, 0.5, 0, 0, -0.5], 3));
   const arrowMat = new MeshBasicMaterial({ color: COLORS.surface });
+  // Development only: every fourth coin is a letter on a round sign, always facing the camera.
+  const signs: Group[] = [];
+  const signGeo = new CircleGeometry(1.6, 28);
+  const signRimGeo = new CircleGeometry(1.78, 28);
+  const inkFlat = new MeshBasicMaterial({ color: COLORS.ink });
+  const letterGeos = letters.map((flat) => {
+    const at: number[] = [];
+    for (let i = 0; i < flat.length; i += 2) at.push(flat[i] * 2.1, flat[i + 1] * 2.1, 0);
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(at, 3));
+    return geo;
+  });
+  let coinCount = 0;
   const pickups = track.pickups.map((p) => {
     const g = new Group();
-    if (p.kind === 'coin') {
+    if (p.kind === 'coin' && letters.length && ++coinCount % 4 === 0) {
+      const sign = new Group();
+      sign.position.y = 1.7;
+      const face = new Mesh(signGeo, arrowMat);
+      face.position.z = 0.03;
+      const letter = new Mesh(letterGeos[(coinCount / 4 - 1) % letters.length], inkFlat);
+      letter.position.z = 0.06;
+      sign.add(new Mesh(signRimGeo, inkFlat), face, letter);
+      g.add(sign);
+      signs.push(sign);
+    } else if (p.kind === 'coin') {
       const coin = new Mesh(coinGeo, coinMat);
       coin.rotation.x = Math.PI / 2;
       coin.position.y = 1;
@@ -259,8 +236,15 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
     root.add(g);
     return g;
   });
-  // The arch is thick: this wide, its feet stand on the grass.
-  const finish = model('finishArch', ROAD_HALF * 3.7, 'length', 0);
+  // A chequered line: an arch would hide the cars from up here.
+  const chequers: Quad[] = [];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < ROAD_HALF * 2; col++) {
+      const color = new Color((row + col) % 2 ? COLORS.ink : COLORS.surface);
+      chequers.push({ x0: col - ROAD_HALF, x1: col + 1 - ROAD_HALF, z0: -row - 1, z1: -row, y: 0.02, color });
+    }
+  }
+  const finish = new Mesh(quads(chequers), new MeshBasicMaterial({ vertexColors: true }));
   root.add(finish);
 
   /* ---- roadside ---- */
@@ -284,22 +268,22 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
     const pole = new Mesh(poleGeo, white);
     pole.position.y = 1.7;
     const cloth = new Mesh(flagGeo, loud[(i + 1) % loud.length]);
-    cloth.position.set(0.55, 3, 0);
+    // Flies along the road, flat to the camera.
+    cloth.rotation.y = Math.PI / 2;
+    cloth.position.set(0, 3, 0.55);
     g.add(pole, cloth);
     return g;
   };
   const rows = Array.from({ length: ROWS }, (_, i) => {
     const g = new Group();
-    for (const side of [-1, 1]) {
-      const n = i * 2 + (side > 0 ? 1 : 0);
-      const tree = models.scenery[n % models.scenery.length];
-      const close = n % 4 === 0 ? tent(n / 4) : n % 4 === 3 ? flag(n) : model(tree.name, tree.size, tree.fit, n);
-      close.position.set(side * (ROAD_HALF + 2.6 + (n % 3) * 0.7), 0, 0);
-      const back = models.scenery[(n + 1) % models.scenery.length];
-      const behind = model(back.name, back.size * 1.25, back.fit, n * 2);
-      behind.position.set(side * (ROAD_HALF + 8 + (n % 4) * 2.2), 0, -ROW_GAP / 2);
-      g.add(close, behind);
-    }
+    // Only beyond the road: on the near side they would stand in front of it.
+    const tree = models.scenery[i % models.scenery.length];
+    const close = i % 3 === 1 ? tent(i) : i % 3 === 2 ? flag(i) : model(tree.name, tree.size, tree.fit, i);
+    close.position.set(-near * (ROAD_HALF + 3 + (i % 2)), 0, 0);
+    const back = models.scenery[(i + 1) % models.scenery.length];
+    const behind = model(back.name, back.size * 1.1, back.fit, i * 2);
+    behind.position.set(-near * (ROAD_HALF + 9 + (i % 3) * 2.5), 0, -ROW_GAP / 2);
+    g.add(close, behind);
     root.add(g);
     return g;
   });
@@ -315,7 +299,6 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
 
   let yaw = 0;
   let time = 0;
-  let camX = 0;
   let fov = FOV;
   const inView = (ds: number) => ds < AHEAD && ds > -BEHIND;
 
@@ -325,9 +308,6 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
     const span = ROWS * ROW_GAP;
     rows.forEach((row, i) => {
       row.position.z = BEHIND - ((((i * ROW_GAP - w.s) % span) + span) % span);
-    });
-    clouds.children.forEach((c, i) => {
-      c.position.x = ((i * 47 + time * (1.2 + i * 0.3)) % 180) - 90;
     });
 
     const boosting = w.phase === 'racing' && w.elapsed < w.boostUntil;
@@ -344,8 +324,7 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
     const place = (g: Object3D, s: number, x: number) => {
       const z = w.s - s;
       g.position.set(x, 0, z);
-      // A car about to fill the lens is hidden instead.
-      g.visible = z > -AHEAD && z < framing.z - 2.6;
+      g.visible = inView(-z);
     };
     w.rivals.forEach((r, i) => place(rivals[i], r.s, r.x));
     w.trucks.forEach((t, i) => place(trucks[i], t.s, t.x));
@@ -371,7 +350,7 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
       g.visible = !p.taken && inView(p.s - w.s);
       if (!g.visible) return;
       g.position.set(p.x, 0, w.s - p.s);
-      if (p.kind === 'coin') g.rotation.y = time * 3;
+      if (p.kind === 'coin' && !(g.children[0] instanceof Group)) g.rotation.y = time * 3;
     });
     finish.position.z = w.s - track.length;
     finish.visible = inView(track.length - w.s);
@@ -389,10 +368,10 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
       });
     }
 
-    camX += (w.x * CAMERA_FOLLOW - camX) * Math.min(1, dt * 7);
-    camera.position.set(camX + wobble * 0.2, framing.y + Math.abs(wobble) * 0.2, framing.z);
-    camera.lookAt(camX, LOOK.y, LOOK.z);
-    fov += ((boosting ? FOV + 7 : FOV) - fov) * Math.min(1, dt * 4);
+    camera.position.set(near * (framing.aside - LOOK_UP), framing.height + Math.abs(wobble) * 0.2, -framing.ahead);
+    camera.lookAt(-near * LOOK_UP, 0, -framing.ahead);
+    signs.forEach((sign) => sign.quaternion.copy(camera.quaternion));
+    fov += ((boosting ? FOV + 1.5 : FOV) - fov) * Math.min(1, dt * 4);
     if (Math.abs(camera.fov - fov) > 0.03) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -402,8 +381,7 @@ export function createRoadScene(track: Track, theme: RoadTheme, models: SceneMod
   return {
     root,
     dress: (scene) => {
-      scene.background = new Color(theme.sky);
-      scene.fog = new Fog(theme.sky, AHEAD * 0.6, AHEAD);
+      scene.background = mix(theme.ground, theme.groundPatch, 0.5);
     },
     update,
     dispose: () => {

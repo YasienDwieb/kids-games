@@ -1,8 +1,9 @@
 /** The wide road on screen: the three.js scene, and the finger that steers it. */
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { LogBox, PanResponder, StyleSheet, View } from 'react-native';
+import { I18nManager, LogBox, PanResponder, StyleSheet, View } from 'react-native';
 import { useFrame, useThree } from '@react-three/fiber/native';
 import type { PerspectiveCamera } from 'three';
+import { currentLanguage } from '@/sdk';
 import { Canvas3D } from '@/sdk/three/Canvas3D';
 import type { CarId, RoadTheme } from '../types';
 import { CAR_MODEL, SCENERY, cloneModel, type ModelName } from '../utils/models3d';
@@ -12,6 +13,16 @@ import type { DriveWorld, Track } from './types';
 
 // From react-three-fiber, not our code.
 LogBox.ignoreLogs(['THREE.Clock']);
+
+/** The side of the road the camera is on: the car drives in reading direction. */
+const NEAR = I18nManager.isRTL ? -1 : 1;
+
+/** Development builds only, until stage 4 brings the real symbols; Metro leaves the file out of releases. */
+function testLetters(): readonly (readonly number[])[] {
+  if (!__DEV__) return [];
+  const { TEST_LETTERS, LETTER_TRIANGLES } = require('./testLetters') as typeof import('./testLetters');
+  return TEST_LETTERS[currentLanguage() === 'ar' ? 'ar' : 'en'].map((c) => LETTER_TRIANGLES[c]);
+}
 
 type Props = {
   track: Track;
@@ -36,6 +47,8 @@ function Scene({ track, theme, carId, world, onReady }: Omit<Props, 'onSteer' | 
         theme,
         { car: CAR_MODEL[carId], rivals: ['suv', 'taxi'], truck: 'delivery', scenery: SCENERY[theme.id] },
         (name, length, fit) => cloneModel(name as ModelName, length, fit),
+        NEAR,
+        testLetters(),
       ),
     [track, theme, carId],
   );
@@ -78,10 +91,11 @@ export function Road3D({ onSteer, onRelease, ...scene }: Props) {
         onPanResponderGrant: () => {
           seen = 0;
         },
-        onPanResponderMove: (_, { dx }) => {
+        onPanResponderMove: (_, { dy }) => {
           const { width, height } = box.current;
-          steer.current.onSteer(dragToMetres((dx - seen) / width, framingFor(width / height)));
-          seen = dx;
+          // Down the screen is towards the camera.
+          steer.current.onSteer(NEAR * dragToMetres((dy - seen) / height, framingFor(width / height)));
+          seen = dy;
         },
         onPanResponderRelease: release,
         onPanResponderTerminate: release,
@@ -98,7 +112,7 @@ export function Road3D({ onSteer, onRelease, ...scene }: Props) {
       }}
       {...pan.panHandlers}
     >
-      <Canvas3D flat camera={{ position: [0, 4, 7], fov: FOV, near: 0.1, far: 170 }}>
+      <Canvas3D flat camera={{ position: [0, 30, 0], fov: FOV, near: 1, far: 170 }}>
         <Scene {...scene} />
       </Canvas3D>
     </View>

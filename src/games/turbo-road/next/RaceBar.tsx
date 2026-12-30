@@ -1,10 +1,12 @@
 /** Top row of the drive: room for the back button, every car on its way to the flag, pause. */
 import { StyleSheet, View } from 'react-native';
-import { ACCENTS, COLORS, EmojiImage, IconButton, OUTLINE, POP, SPACING, SHADOWS, TOUCH_TARGET, useTranslation } from '@/sdk';
+import { ACCENTS, COLORS, EmojiImage, Icon, IconButton, OUTLINE, POP, SPACING, SHADOWS, useTranslation } from '@/sdk';
 import { CarPicture } from '../components/CarPicture';
 import type { CarId } from '../types';
 import type { DriveUi } from './useDrive';
 
+/** The floating back button's size and height on screen: pause mirrors it. */
+const BUTTON = 56;
 const CAR = 46;
 const RIVAL = 34;
 /** The same cars as the rivals on the road. */
@@ -35,7 +37,9 @@ export function RaceBar({ ui, car, onPause }: { ui: DriveUi; car: CarId; onPause
         </View>
       </View>
       <View style={styles.side}>
-        <IconButton glyph="⏸" onPress={onPause} accessibilityLabel={t('turbo-road:a11y.pause')} />
+        <IconButton size={BUTTON} onPress={onPause} accessibilityLabel={t('turbo-road:a11y.pause')}>
+          <Icon name="pause" size={28} />
+        </IconButton>
       </View>
     </View>
   );
@@ -60,12 +64,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: TOUCH_TARGET.recommended,
+    height: BUTTON,
+    marginTop: SPACING.xs,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
     gap: SPACING.lg,
   },
-  side: { width: TOUCH_TARGET.recommended, alignItems: 'flex-end' },
+  side: { width: BUTTON },
   barBox: { flex: 1, height: 48, justifyContent: 'center', marginHorizontal: SPACING.lg },
   bar: {
     height: 16,

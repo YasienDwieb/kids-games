@@ -58,9 +58,9 @@ export function generateTrack(level: number): Track {
   let gapX = 0;
   let rowsToBoost = 4;
   const maxPerRow = Math.min(2 + Math.floor(level / 3), 5);
-  const rowEvery = Math.max(30, 40 - level * 0.6);
+  const rowEvery = Math.max(26, 32 - level * 0.4);
 
-  for (let s = START_CLEAR; s < end; s += rowEvery + rand() * 8) {
+  for (let s = START_CLEAR; s < end; s += rowEvery + rand() * 6) {
     const lines = truckLinesAt(trucks, s);
     const nearLine = (x: number, room: number) => lines.some((l) => Math.abs(l - x) < TRUCK_LINE_W / 2 + room);
     // Pick the way through first, clear of any truck, then put obstacles around it.
@@ -106,8 +106,8 @@ export function generateTrack(level: number): Track {
     pickups: pickups.sort((a, b) => a.s - b.s),
     trucks,
     rivals: [
-      { x: -3.5, pace: 1 + rand() * 0.02, weave: 0.6 },
-      { x: 3.5, pace: 1.03 + rand() * 0.02, weave: 2 },
+      { x: -3.5, pace: 0.96 + rand() * 0.02, weave: 0.6 },
+      { x: 3.5, pace: 0.99 + rand() * 0.02, weave: 2 },
     ],
   };
 }

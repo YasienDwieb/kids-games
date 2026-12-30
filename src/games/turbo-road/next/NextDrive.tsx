@@ -3,8 +3,8 @@
  * the app is started with EXPO_PUBLIC_TURBO_NEXT=1.
  */
 import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
-import { AreaDemo, currentLanguage, SafeContainer, Stage3D, useGuide, useLoopSound, useSettings } from '@/sdk';
+import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { currentLanguage, DemoHand, SafeContainer, Stage3D, useGuide, useLoopSound, useSettings } from '@/sdk';
 import { PauseOverlay } from '../components/PauseOverlay';
 import { AGE_SPEED_FACTOR } from '../constants';
 import type { RaceResult } from '../hooks/useRaceGame';
@@ -26,6 +26,7 @@ type Props = {
 };
 
 export function NextDrive({ levelNumber, theme, car, onFinish, onExit }: Props) {
+  const { width, height } = useWindowDimensions();
   const { settings } = useSettings();
   const pace = ((settings.ageBand ? AGE_SPEED_FACTOR[settings.ageBand] : undefined) ?? 1) * car.stats.speed;
   const track = useMemo(() => {
@@ -65,7 +66,7 @@ export function NextDrive({ levelNumber, theme, car, onFinish, onExit }: Props) 
       <Stage3D id="turbo-road-next" required fallback={<View style={[styles.flex, { backgroundColor: theme.sky }]} />}>
         <Road3D track={track} theme={theme} carId={car.id} world={world} onSteer={steer} onRelease={release} onReady={handleReady} />
       </Stage3D>
-      {guide.showDemo ? <AreaDemo mode="sweep" /> : null}
+      {guide.showDemo ? <DemoHand mode="drag" points={[{ x: width / 2, y: height * 0.72 }, { x: width / 2, y: height * 0.38 }]} /> : null}
       <SafeContainer backgroundColor="transparent" style={styles.hud}>
         <RaceBar ui={ui} car={car.id} onPause={pause} />
       </SafeContainer>
