@@ -3,9 +3,10 @@
  * one shows a lock. Tapping an open car drives it from now on.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ACCENTS, COLORS, EmojiImage, Icon, OUTLINE, SHADOWS, SPACING, useTranslation } from '@/sdk';
+import { ACCENTS, COLORS, Icon, OUTLINE, SHADOWS, SPACING, useTranslation } from '@/sdk';
 import { CARS } from '../constants';
 import type { CarId } from '../types';
+import { CarPicture } from './CarPicture';
 
 type CarPickerProps = {
   unlocked: readonly CarId[];
@@ -36,7 +37,7 @@ export function CarPicker({ unlocked, selected, onSelect }: CarPickerProps) {
               ]}
             >
               <View style={open ? null : styles.faint}>
-                <EmojiImage emoji={car.emoji} size={58} />
+                <CarPicture car={car.id} width={96} />
               </View>
               {open ? null : (
                 <View style={styles.lock}>
@@ -56,7 +57,7 @@ export function CarPicker({ unlocked, selected, onSelect }: CarPickerProps) {
   );
 }
 
-const TILE = 104;
+const TILE = 124;
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.md },

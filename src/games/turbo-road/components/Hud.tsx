@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { EmojiImage, HudPill, IconButton, SPACING, TOUCH_TARGET, useTranslation } from '@/sdk';
+import { EmojiImage, HudPill, Icon, IconButton, SPACING, TOUCH_TARGET, useTranslation } from '@/sdk';
 import { PLACE_MEDAL } from '../constants';
 import type { HudProps } from '../types';
 
@@ -21,7 +21,9 @@ export function Hud({ place, shieldActive, magnetActive, onPause }: HudProps) {
           </HudPill>
         ) : null}
       </View>
-      <IconButton glyph="⏸" onPress={onPause} accessibilityLabel={t('turbo-road:a11y.pause')} />
+      <IconButton size={56} style={styles.pause} onPress={onPause} accessibilityLabel={t('turbo-road:a11y.pause')}>
+        <Icon name="pause" size={28} />
+      </IconButton>
     </View>
   );
 }
@@ -35,7 +37,9 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
     gap: SPACING.sm,
   },
-  // Room for the SDK BackButton (absolute, start: SPACING.md, 64px circle).
+  // Same size and height on screen as the SDK BackButton across from it.
+  pause: { alignSelf: 'flex-start' },
+  // Room for the SDK BackButton (absolute, start: SPACING.md, 56px circle).
   backSpace: { width: TOUCH_TARGET.recommended },
   center: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm },
 });
