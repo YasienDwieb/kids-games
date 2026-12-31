@@ -12,6 +12,8 @@ const SOUND: Record<DriveEvent, string> = {
   boost: 'turbo',
   knock: 'pop',
   thud: 'hit',
+  jump: 'whoosh',
+  land: 'pop',
   truck: 'hit',
   bump: 'hit',
   finish: 'win',
