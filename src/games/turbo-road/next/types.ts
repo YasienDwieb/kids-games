@@ -7,7 +7,15 @@ export type ObstacleKind = 'cone' | 'barrel';
 export type PickupKind = 'coin' | 'boost';
 
 export type Obstacle = { id: number; kind: ObstacleKind; s: number; x: number };
-export type Pickup = { id: number; kind: PickupKind; s: number; x: number };
+/** `up`: height above the road, for coins only a jumping car reaches. */
+export type Pickup = { id: number; kind: PickupKind; s: number; x: number; up?: number };
+
+export type Hill = { s: number; length: number; height: number };
+/** A ramp to one side of the road; driving over it is a choice. */
+export type Ramp = { s: number; x: number };
+/** A narrow stretch over water. */
+export type Bridge = { s: number; length: number };
+export type Shape = { hills: Hill[]; ramps: Ramp[]; bridges: Bridge[] };
 /** A slow truck going the same way, holding its line near one edge. */
 export type TruckPlan = { s: number; x: number; speed: number };
 export type RivalPlan = { x: number; pace: number; weave: number };
@@ -17,6 +25,7 @@ export type Track = {
   theme: ThemeId;
   length: number;
   baseSpeed: number;
+  shape: Shape;
   obstacles: Obstacle[];
   pickups: Pickup[];
   trucks: TruckPlan[];
@@ -24,7 +33,7 @@ export type Track = {
 };
 
 export type DrivePhase = 'countdown' | 'racing' | 'paused' | 'finished';
-export type DriveEvent = 'go' | 'coin' | 'boost' | 'knock' | 'thud' | 'truck' | 'bump' | 'finish';
+export type DriveEvent = 'go' | 'coin' | 'boost' | 'knock' | 'thud' | 'jump' | 'land' | 'truck' | 'bump' | 'finish';
 
 /** The way around a barrel just hit: hold `x` until past `until`. */
 export type Detour = { x: number; until: number };
@@ -32,11 +41,13 @@ export type Detour = { x: number; until: number };
 /** An obstacle on the road. Once hit, a cone tips away for good; a barrel rocks but stays. */
 export type LiveObstacle = Obstacle & { hitAt: number | null; dir: -1 | 1 };
 export type LivePickup = Pickup & { taken: boolean };
-export type Rival = { s: number; x: number; speed: number; plan: RivalPlan; yieldUntil: number; bounce: number; detour: Detour | null };
+/** `lift`: height above the road. `flightFrom`: the ramp's lip it took off from. */
+export type Airborne = { lift: number; flightFrom: number | null };
+export type Rival = { s: number; x: number; speed: number; plan: RivalPlan; yieldUntil: number; bounce: number; detour: Detour | null } & Airborne;
 /** `touched` while it is steering the car around itself. */
-export type Truck = TruckPlan & { touched: boolean };
+export type Truck = TruckPlan & { touched: boolean; line: number };
 
-export type DriveWorld = {
+export type DriveWorld = Airborne & {
   phase: DrivePhase;
   elapsed: number;
   countdownUntil: number;

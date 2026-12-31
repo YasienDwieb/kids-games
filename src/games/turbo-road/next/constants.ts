@@ -45,6 +45,11 @@ export const YIELD_MS = 500;
 /** Barrels are heavy: they stay put and the car loses this much speed. */
 export const THUD_FACTOR = 0.5;
 
+/** Share of the pace lost per unit of steepness, and gained going down. */
+export const SLOPE_DRAG = 0.5;
+/** Above this height a car passes over cones, barrels and other cars. */
+export const CLEARS = 0.9;
+
 export const TAU_ACCEL = 0.5;
 export const TAU_BRAKE = 0.18;
 export const SHAKE_TAU = 0.25;

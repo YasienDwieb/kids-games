@@ -1,13 +1,14 @@
 /* The wide road's track and contact rules. */
 import { CAR_LEN, CAR_W, CLEAR_GAP, COUNTDOWN_MS, OBSTACLE_R, ROAD_HALF, TRUCK_LINE_W, X_LIMIT } from '../constants';
 import { createDrive, pauseDrive, releaseWheel, resumeDrive, steerBy, steerTo, stepDrive } from '../engine';
+import { FLAT } from '../shape';
 import { generateTrack, truckLinesAt } from '../track';
 import { FRAME, LEVELS } from '../simDrivers';
 import type { DriveEvent, DriveWorld, Track } from '../types';
 
 
 const emptyTrack = (over: Partial<Track> = {}): Track => ({
-  level: 1, theme: 'meadow', length: 2000, baseSpeed: 14, obstacles: [], pickups: [], trucks: [], rivals: [], ...over,
+  level: 1, theme: 'meadow', length: 2000, baseSpeed: 14, obstacles: [], pickups: [], trucks: [], rivals: [], shape: FLAT, ...over,
 });
 
 function racing(track: Track): DriveWorld {

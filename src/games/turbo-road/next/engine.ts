@@ -11,6 +11,7 @@ import {
   BUMP_COOLDOWN_MS,
   CAR_LEN,
   CAR_W,
+  CLEARS,
   CLEAR_OFF_GAP,
   COUNTDOWN_MS,
   DROP_BACK,
@@ -32,6 +33,7 @@ import {
   RUBBER_AHEAD,
   RUBBER_WINDOW,
   SHAKE_TAU,
+  SLOPE_DRAG,
   STEER_OMEGA,
   TAU_ACCEL,
   TAU_BRAKE,
@@ -40,7 +42,8 @@ import {
   YIELD_FACTOR,
   YIELD_MS,
 } from './constants';
-import type { Detour, DriveEvent, DriveWorld, LiveObstacle, Rival, Track } from './types';
+import { RAMP_H, RAMP_LEN, flightAt, FLIGHT, limitAt, narrowAt, rampUnder, slopeAt } from './shape';
+import type { Airborne, Detour, DriveEvent, DriveWorld, LiveObstacle, Rival, Track } from './types';
 
 // Local copies: looking up the global every frame is slow, above all under jest.
 const { abs, exp, max, min, sign, sin } = Math;
@@ -63,6 +66,8 @@ export function createDrive(track: Track): DriveWorld {
     yieldUntil: 0,
     bounce: 0,
     detour: null,
+    lift: 0,
+    flightFrom: null,
     boostUntil: 0,
     bumpUntil: 0,
     shake: 0,
@@ -71,8 +76,8 @@ export function createDrive(track: Track): DriveWorld {
     firstPickup: 0,
     obstacles: track.obstacles.map((o) => ({ ...o, hitAt: null, dir: 1 })),
     pickups: track.pickups.map((p) => ({ ...p, taken: false })),
-    rivals: track.rivals.map((plan) => ({ s: 0, x: plan.x, speed: 0, plan, yieldUntil: 0, bounce: 0, detour: null })),
-    trucks: track.trucks.map((t) => ({ ...t, touched: false })),
+    rivals: track.rivals.map((plan) => ({ s: 0, x: plan.x, speed: 0, plan, yieldUntil: 0, bounce: 0, detour: null, lift: 0, flightFrom: null })),
+    trucks: track.trucks.map((t) => ({ ...t, touched: false, line: t.x })),
     coins: 0,
     hits: 0,
     boosts: 0,
@@ -118,7 +123,7 @@ export function stepDrive(w: DriveWorld, track: Track, dtMs: number): DriveEvent
 function slice(w: DriveWorld, track: Track, dt: number, events: DriveEvent[]): void {
   w.elapsed += dt * 1000;
   w.shake *= exp(-dt / SHAKE_TAU);
-  steer(w, dt);
+  steer(w, track, dt);
 
   if (w.phase === 'countdown') {
     if (w.elapsed >= w.countdownUntil) {
@@ -128,18 +133,30 @@ function slice(w: DriveWorld, track: Track, dt: number, events: DriveEvent[]): v
     return;
   }
 
-  w.onGrass = abs(w.x) > GRASS_X;
+  w.onGrass = abs(w.x) > GRASS_X && w.lift < CLEARS && narrowAt(track.shape, w.s) === 0;
   const boosted = w.elapsed < w.boostUntil;
   const yielding = w.elapsed < w.yieldUntil;
-  const target = track.baseSpeed * (yielding ? YIELD_FACTOR : 1) * (boosted ? BOOST_FACTOR : 1) * (w.onGrass ? GRASS_FACTOR : 1);
+  const target = track.baseSpeed * (yielding ? YIELD_FACTOR : 1) * (boosted ? BOOST_FACTOR : 1) * (w.onGrass ? GRASS_FACTOR : 1) * hillFactor(track, w.s);
   w.speed += (target - w.speed) * ease(dt, target < w.speed ? TAU_BRAKE : TAU_ACCEL);
   w.s += w.speed * dt;
 
-  for (const truck of w.trucks) truck.s += truck.speed * dt;
+  const flying = w.flightFrom !== null;
+  ride(track, w, dt);
+  if (!flying && w.flightFrom !== null) events.push('jump');
+  if (flying && w.flightFrom === null) {
+    w.shake = max(w.shake, 0.25);
+    events.push('land');
+  }
+
+  for (const truck of w.trucks) {
+    truck.s += truck.speed * dt;
+    const limit = limitAt(track.shape, truck.s);
+    truck.x = clamp(truck.line, -limit, limit);
+  }
   for (const rival of w.rivals) driveRival(w, rival, track, dt);
   keepRivalsApart(w, dt);
 
-  touchRivals(w, dt, events);
+  touchRivals(w, track, dt, events);
   touchTrucks(w, dt, events);
   touchObstacles(w, events);
   collect(w, events);
@@ -154,13 +171,40 @@ function slice(w: DriveWorld, track: Track, dt: number, events: DriveEvent[]): v
 
 /** Furthest out a rival's line goes. */
 const EDGE = ROAD_HALF - CAR_W / 2;
+const edgeAt = (track: Track, s: number) => min(EDGE, limitAt(track.shape, s));
+
+const hillFactor = (track: Track, s: number) => 1 - slopeAt(track.shape, s) * SLOPE_DRAG;
+
+/** Up a ramp, through the air, and back down. */
+function ride(track: Track, car: Airborne & { s: number; x: number }, dt: number): void {
+  if (car.flightFrom !== null) {
+    car.lift = flightAt(car.s - car.flightFrom);
+    if (car.s - car.flightFrom >= FLIGHT) car.flightFrom = null;
+    return;
+  }
+  const ramp = rampUnder(track, car.s, car.x);
+  if (!ramp) {
+    // Just over the lip: take off. Slipped off the side: settle down.
+    const left = rampUnder(track, car.s - 1, car.x);
+    if (left && car.lift > RAMP_H / 2) car.flightFrom = left.s + RAMP_LEN;
+    else car.lift = max(0, car.lift - 8 * dt);
+    return;
+  }
+  // Joining a ramp from its side climbs quickly instead of popping up.
+  car.lift = min((RAMP_H * (car.s - ramp.s)) / RAMP_LEN, car.lift + 8 * dt);
+}
+
+/** One car well above the other: they pass without touching. */
+const apart = (a: Airborne, b: Airborne) => abs(a.lift - b.lift) > CLEARS;
 
 /** The side of a truck with more road. */
 const openSide = (x: number) => (x > 0 ? -1 : 1);
 
 /** Critically damped follow of the finger, with a limit on sideways speed. */
-function steer(w: DriveWorld, dt: number): void {
-  let want = w.targetX;
+function steer(w: DriveWorld, track: Track, dt: number): void {
+  // Drift in early, so a bridge's rail is never a surprise.
+  const soon = limitAt(track.shape, w.s + 6);
+  let want = clamp(w.targetX, -soon, soon);
   for (let i = 0; i < w.trucks.length; i++) {
     const t = w.trucks[i];
     if (!t.touched) continue;
@@ -174,7 +218,8 @@ function steer(w: DriveWorld, dt: number): void {
   w.vx += (STEER_OMEGA * STEER_OMEGA * (want - w.x) - 2 * STEER_OMEGA * w.vx) * dt;
   w.vx = clamp(w.vx, -MAX_SIDE_SPEED, MAX_SIDE_SPEED);
   w.bounce *= exp(-dt / BOUNCE_TAU);
-  w.x = clamp(w.x + (w.vx + w.bounce) * dt, -X_LIMIT, X_LIMIT);
+  const limit = limitAt(track.shape, w.s);
+  w.x = clamp(w.x + (w.vx + w.bounce) * dt, -limit, limit);
 }
 
 /** Rivals hold their own line, weave a little, and go around what's ahead. */
@@ -190,9 +235,10 @@ function driveRival(w: DriveWorld, r: Rival, track: Track, dt: number): void {
   let clearOff = 1;
   if (makeWay) clearOff = lead >= 0 ? 1 + MAKE_WAY : 1 - MAKE_WAY;
   else if (abs(lead) < CLEAR_OFF_GAP) clearOff = through ? 1 + PASS_SPEEDUP : 1 - DROP_BACK;
-  const want = pace * clearOff * (yielding ? YIELD_FACTOR : 1);
+  const want = pace * clearOff * (yielding ? YIELD_FACTOR : 1) * hillFactor(track, r.s);
   r.speed += (want - r.speed) * ease(dt, want < r.speed ? TAU_BRAKE : TAU_ACCEL);
   r.s += r.speed * dt;
+  ride(track, r, dt);
 
   const look = r.s + r.speed * 1.6;
   const blocks: { x: number; room: number }[] = [];
@@ -209,12 +255,12 @@ function driveRival(w: DriveWorld, r: Rival, track: Track, dt: number): void {
 
   const line = r.plan.x + sin(r.s / 22 + r.plan.x) * r.plan.weave;
   if (r.detour && r.s > r.detour.until) r.detour = null;
-  let goal = r.detour ? r.detour.x : freeSpot(line, r.x, blocks);
+  let goal = r.detour ? r.detour.x : freeSpot(line, r.x, blocks, edgeAt(track, look));
   // Near the child it never cuts in, unless it has a barrel to get around.
   const near = gap < CAR_LEN + 1.5;
   if (near && !r.detour && abs(goal - w.x) < CAR_W + 0.7 && abs(goal - w.x) < abs(r.x - w.x)) goal = r.x;
   r.bounce *= exp(-dt / BOUNCE_TAU);
-  r.x = clamp(r.x + clamp(goal - r.x, -4.5 * dt, 4.5 * dt) + r.bounce * dt, -X_LIMIT, X_LIMIT);
+  r.x = clamp(r.x + clamp(goal - r.x, -4.5 * dt, 4.5 * dt) + r.bounce * dt, -limitAt(track.shape, r.s), limitAt(track.shape, r.s));
 }
 
 function obstacleAhead(w: DriveWorld): boolean {
@@ -223,12 +269,16 @@ function obstacleAhead(w: DriveWorld): boolean {
     const o = w.obstacles[i];
     if (o.hitAt === null && o.s > w.s - 2 && abs(o.x - w.x) < CAR_W / 2 + OBSTACLE_R[o.kind] + 0.3) return true;
   }
+  for (let i = 0; i < w.trucks.length; i++) {
+    const t = w.trucks[i];
+    const gap = t.s - w.s;
+    if (gap > -CAR_LEN && gap < CAR_LEN + max(0, w.speed - t.speed) * 3 && abs(t.x - w.x) < CAR_W + 0.3) return true;
+  }
   return false;
 }
 
 /** The clear place across the road closest to `line`, preferring a short move. */
-function freeSpot(line: number, from: number, blocks: readonly { x: number; room: number }[]): number {
-  const edge = EDGE;
+function freeSpot(line: number, from: number, blocks: readonly { x: number; room: number }[], edge: number): number {
   let best = from;
   let bestCost = Infinity;
   for (let x = -edge; x <= edge + 1e-6; x += edge / 12) {
@@ -261,13 +311,13 @@ function keepRivalsApart(w: DriveWorld, dt: number): void {
   }
 }
 
-function touchRivals(w: DriveWorld, dt: number, events: DriveEvent[]): void {
+function touchRivals(w: DriveWorld, track: Track, dt: number, events: DriveEvent[]): void {
   for (const r of w.rivals) {
     const ds = r.s - w.s;
     const dx = r.x - w.x;
     const overS = CAR_LEN - abs(ds);
     const overX = CAR_W - abs(dx);
-    if (overS <= 0 || overX <= 0) continue;
+    if (overS <= 0 || overX <= 0 || apart(w, r)) continue;
 
     if (overS < 0.9 && overS < overX) {
       // Nose to tail: the car behind matches speed. Sideways stays free.
@@ -282,7 +332,7 @@ function touchRivals(w: DriveWorld, dt: number, events: DriveEvent[]): void {
       // Side by side: whoever moved in bounces off; neither can shove the other along.
       const away = dx === 0 ? (w.x > 0 ? -1 : 1) : sign(dx);
       const childMovedIn = away * w.vx > 0.3;
-      r.x = clamp(r.x + away * (childMovedIn ? min(overX / 2, 0.25 * dt) : overX), -EDGE, EDGE);
+      r.x = clamp(r.x + away * (childMovedIn ? min(overX / 2, 0.25 * dt) : overX), -edgeAt(track, r.s), edgeAt(track, r.s));
       w.x = r.x - away * CAR_W;
       if (childMovedIn) w.vx = 0;
       if (w.elapsed >= w.bumpUntil) {
@@ -301,7 +351,7 @@ function touchTrucks(w: DriveWorld, dt: number, events: DriveEvent[]): void {
   for (const t of w.trucks) {
     const overX = CAR_W - abs(t.x - w.x);
     const ds = t.s - w.s;
-    if (overX <= 0 || abs(ds) >= CAR_LEN) continue;
+    if (overX <= 0 || abs(ds) >= CAR_LEN || w.lift > CLEARS) continue;
     // Usher the car toward the open side; it keeps rolling past.
     const open = openSide(t.x);
     t.touched = true;
@@ -358,10 +408,10 @@ function touchObstacles(w: DriveWorld, events: DriveEvent[]): void {
   }
 }
 
-type Body = { s: number; x: number; speed: number; detour: Detour | null };
+type Body = Airborne & { s: number; x: number; speed: number; detour: Detour | null };
 
 const touches = (o: LiveObstacle, car: Body) =>
-  abs(o.s - car.s) < CAR_LEN / 2 + OBSTACLE_R[o.kind] && abs(o.x - car.x) < CAR_W / 2 + OBSTACLE_R[o.kind];
+  car.lift < CLEARS && abs(o.s - car.s) < CAR_LEN / 2 + OBSTACLE_R[o.kind] && abs(o.x - car.x) < CAR_W / 2 + OBSTACLE_R[o.kind];
 
 function tip(o: LiveObstacle, car: Body, now: number): void {
   o.hitAt = now;
@@ -407,7 +457,7 @@ function collect(w: DriveWorld, events: DriveEvent[]): void {
   while (w.firstPickup < w.pickups.length && w.pickups[w.firstPickup].s < w.s - PICKUP_REACH_S - 1) w.firstPickup++;
   for (let i = w.firstPickup; i < w.pickups.length && w.pickups[i].s < w.s + PICKUP_REACH_S + 1; i++) {
     const p = w.pickups[i];
-    if (p.taken || abs(p.s - w.s) > PICKUP_REACH_S || abs(p.x - w.x) > PICKUP_REACH_X) continue;
+    if (p.taken || abs(p.s - w.s) > PICKUP_REACH_S || abs(p.x - w.x) > PICKUP_REACH_X || abs((p.up ?? 0) - w.lift) > 1.5) continue;
     p.taken = true;
     if (p.kind === 'coin') {
       w.coins += 1;
